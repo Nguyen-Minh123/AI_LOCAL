@@ -427,12 +427,64 @@
     gap: 8px; margin-top: 6px; padding-top: 7px; border-top: 1px solid var(--border);
   }
   .composer-left { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
-  .model-pill {
-    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-    border-radius: 8px; height: 30px; padding: 0 10px; font-size: 12.2px; font-weight: 600;
-    max-width: 260px; cursor: pointer; outline: none; font-family: inherit;
+
+  /* Custom ChatGPT / Claude-Style Model Picker Popover */
+  .mp-picker { position: relative; display: inline-flex; align-items: center; }
+  .mp-trigger {
+    height: 30px; padding: 0 9px 0 8px; border-radius: 9px;
+    background: transparent; color: var(--text); border: 1px solid transparent;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    font-size: 12.6px; font-weight: 600; transition: background 0.14s, border-color 0.14s;
+    max-width: 220px; white-space: nowrap;
   }
-  .model-pill:focus { border-color: var(--accent); }
+  .mp-trigger:hover, .mp-picker.open .mp-trigger {
+    background: var(--surface-2); border-color: var(--border);
+  }
+  .mp-trigger-ico { width: 14px; height: 14px; color: var(--text-2); flex-shrink: 0; display: inline-flex; align-items: center; }
+  .mp-trigger-ico svg { width: 14px; height: 14px; }
+  .mp-trigger-name { overflow: hidden; text-overflow: ellipsis; }
+  .mp-trigger-chev { width: 13px; height: 13px; color: var(--muted); transition: transform 0.16s ease; flex-shrink: 0; }
+  .mp-picker.open .mp-trigger-chev { transform: rotate(180deg); }
+
+  .mp-menu {
+    position: absolute; left: 0; bottom: calc(100% + 8px);
+    width: 286px; max-height: 410px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 14px; padding: 6px; box-shadow: var(--shadow);
+    z-index: 300;
+    opacity: 0; pointer-events: none; transform: translateY(6px) scale(0.98);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+  .mp-picker.down .mp-menu {
+    bottom: auto; top: calc(100% + 6px);
+    transform: translateY(-6px) scale(0.98);
+  }
+  .mp-picker.open .mp-menu {
+    opacity: 1; pointer-events: auto; transform: translateY(0) scale(1);
+  }
+  .mp-group-label {
+    font-size: 10.2px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--muted); padding: 7px 9px 4px;
+  }
+  .mp-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+  .mp-option {
+    width: 100%; border: none; background: transparent; color: var(--text);
+    padding: 7px 8px; border-radius: 9px; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 9px; transition: background 0.12s;
+  }
+  .mp-option:hover { background: var(--surface-2); }
+  .mp-option.selected { background: var(--surface-2); }
+  .mp-opt-ico {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: var(--accent-soft); color: var(--text);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .mp-opt-ico svg { width: 14px; height: 14px; stroke-width: 1.9; }
+  .mp-opt-body { flex: 1; min-width: 0; }
+  .mp-opt-title { font-size: 12.6px; font-weight: 600; color: var(--text); line-height: 1.25; }
+  .mp-opt-sub { font-size: 11px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .mp-opt-check { width: 15px; height: 15px; color: var(--text); opacity: 0; flex-shrink: 0; }
+  .mp-option.selected .mp-opt-check { opacity: 1; }
 
   .send-circle {
     width: 32px; height: 32px; border-radius: 99px; border: none;
@@ -721,7 +773,14 @@
                 <button class="icon-btn" onclick="document.getElementById('fileInput').click()" data-i18n-tip="attach_img" data-tip="Đính kèm ảnh UI / Lỗi (Ctrl+V)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                 </button>
-                <select id="modelSelect" class="model-pill" onchange="onModelChange()" title="Model"></select>
+                <div id="chatModelPicker" class="mp-picker">
+                  <button type="button" class="mp-trigger" onclick="toggleModelMenu('chatModelPicker', event)">
+                    <span class="mp-trigger-ico" id="chatModelIco"></span>
+                    <span class="mp-trigger-name" id="chatModelName">Qwen 2.5 Coder 7B</span>
+                    <svg class="mp-trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <div class="mp-menu" id="chatModelMenu"></div>
+                </div>
               </div>
               <button id="sendBtn" class="send-circle" onclick="sendOrStop()" data-i18n-tip="send_tip" data-tip="Gửi (Enter)" data-tip-pos="left">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
@@ -833,7 +892,14 @@
       <!-- Right Pane: AI Coding Agent (Auto-creates & edits project files) -->
       <div class="ws-agent">
         <div class="ws-head">
-          <select id="agentModelSelect" class="model-pill" style="height:26px;font-size:11.8px;max-width:190px;" title="Agent Model"></select>
+          <div id="agentModelPicker" class="mp-picker down">
+            <button type="button" class="mp-trigger" style="height:28px;font-size:12px;" onclick="toggleModelMenu('agentModelPicker', event)">
+              <span class="mp-trigger-ico" id="agentModelIco"></span>
+              <span class="mp-trigger-name" id="agentModelName">Game 2D/3D (16K)</span>
+              <svg class="mp-trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="mp-menu" id="agentModelMenu"></div>
+          </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <label style="display:flex;align-items:center;gap:4px;font-size:11.2px;color:var(--muted);cursor:pointer;" data-i18n-tip="agent_auto_tip" data-tip="Tự động ghi file AI tạo vào dự án" data-tip-pos="bottom">
               <input id="agentAutoApply" type="checkbox" checked style="cursor:pointer;" />
@@ -998,14 +1064,60 @@ const SVG_PLAY = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><po
 
 const SHORT_MODEL_NAMES = {
   'qwen2.5-coder:7b': 'Qwen 2.5 Coder 7B',
-  'coder-game-2d3d:7b': 'Game 2D/3D (16K)',
-  'coder-web-app:7b': 'Web & App (16K)',
+  'coder-game-2d3d:7b': 'Game 2D/3D',
+  'coder-web-app:7b': 'Web & App',
   'qwen2.5-coder:14b': 'Architect 14B',
   'deepseek-r1:8b': 'DeepSeek-R1 8B',
   'qwen3.5:4b': 'Qwen 3.5 Vision',
   'gemma4:e4b': 'Gemma 4 E4B',
   'qwen2.5-coder:1.5b': 'Coder 1.5B Fast'
 };
+
+const MODEL_META = {
+  'qwen2.5-coder:7b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+    vi: 'Lập trình đa năng • Tốc độ cao',
+    en: 'General coding • Fast on GPU'
+  },
+  'coder-game-2d3d:7b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="6" width="20" height="12" rx="3"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>`,
+    vi: 'Unity • Godot • Unreal • Shader (16K)',
+    en: 'Unity • Godot • Unreal • Shader (16K)'
+  },
+  'coder-web-app:7b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>`,
+    vi: 'React • Node • Flutter • SQL (16K)',
+    en: 'React • Node • Flutter • SQL (16K)'
+  },
+  'qwen2.5-coder:14b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>`,
+    vi: 'Kiến trúc sư dự án lớn • 14B',
+    en: 'Large project architect • 14B'
+  },
+  'deepseek-r1:8b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+    vi: 'Suy luận từng bước • Toán 3D',
+    en: 'Deep reasoning • 3D math & debug'
+  },
+  'qwen3.5:4b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+    vi: 'Đọc ảnh UI / lỗi • Đa phương thức',
+    en: 'UI / error screenshots • Multimodal'
+  },
+  'gemma4:e4b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 19l-1.9-6.4L4 10.7l6.1-1.9L12 3z"/></svg>`,
+    vi: 'Google Gemma 4 • Ý tưởng & GDD',
+    en: 'Google Gemma 4 • Ideas & Docs'
+  },
+  'qwen2.5-coder:1.5b': {
+    ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+    vi: 'Phản hồi siêu tốc <0.1s',
+    en: 'Ultra-fast autocomplete <0.1s'
+  }
+};
+
+let currentChatModel = localStorage.getItem('minhphe_chat_model') || 'qwen2.5-coder:7b';
+let currentAgentModel = localStorage.getItem('minhphe_agent_model') || 'coder-game-2d3d:7b';
 
 let catalog = [];
 let installedModels = [];
@@ -1522,41 +1634,84 @@ async function refreshStatus() {
   } catch (_) {}
 }
 
-function populateModelSelect() {
-  const sel = document.getElementById('modelSelect');
-  const prev = sel.value;
-  const groups = {
-    coding: t('grp_coding'),
-    reasoning: t('grp_reasoning'),
-    vision: t('grp_vision'),
-    rag: t('grp_rag')
-  };
-  let html = '';
-  for (const [cat, label] of Object.entries(groups)) {
-    const items = catalog.filter(c => c.category === cat);
-    if (!items.length) continue;
-    html += `<optgroup label="${label}">`;
-    for (const item of items) {
-      html += `<option value="${item.id}">${SHORT_MODEL_NAMES[item.id] || item.name}</option>`;
-    }
-    html += `</optgroup>`;
-  }
-  sel.innerHTML = html;
-  if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
-  onModelChange();
-  const agentSel = document.getElementById('agentModelSelect');
-  if (agentSel) {
-    const prevA = agentSel.value;
-    agentSel.innerHTML = html;
-    if (prevA && [...agentSel.options].some(o => o.value === prevA)) agentSel.value = prevA;
-    else if ([...agentSel.options].some(o => o.value === 'coder-game-2d3d:7b')) agentSel.value = 'coder-game-2d3d:7b';
-  }
+function toggleModelMenu(pickerId, ev) {
+  ev.stopPropagation();
+  const target = document.getElementById(pickerId);
+  const wasOpen = target.classList.contains('open');
+  document.querySelectorAll('.mp-picker.open').forEach(p => p.classList.remove('open'));
+  if (!wasOpen) target.classList.add('open');
 }
 
-function onModelChange() {
-  const val = document.getElementById('modelSelect').value;
-  const item = catalog.find(c => c.id === val);
-  document.getElementById('modelSelect').title = item ? `${item.badge} — ${item.desc}` : val;
+document.addEventListener('click', () => {
+  document.querySelectorAll('.mp-picker.open').forEach(p => p.classList.remove('open'));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.querySelectorAll('.mp-picker.open').forEach(p => p.classList.remove('open'));
+});
+
+function selectModelFor(target, modelId) {
+  if (target === 'chat') {
+    currentChatModel = modelId;
+    localStorage.setItem('minhphe_chat_model', modelId);
+  } else {
+    currentAgentModel = modelId;
+    localStorage.setItem('minhphe_agent_model', modelId);
+  }
+  document.querySelectorAll('.mp-picker.open').forEach(p => p.classList.remove('open'));
+  populateModelSelect();
+}
+
+function renderPickerMenu(menuId, target, selectedId) {
+  const menu = document.getElementById(menuId);
+  if (!menu) return;
+  const groups = [
+    { key: 'coding', label: t('grp_coding') },
+    { key: 'reasoning', label: t('grp_reasoning') },
+    { key: 'vision', label: t('grp_vision') },
+    { key: 'rag', label: t('grp_rag') }
+  ];
+  const checkSvg = `<svg class="mp-opt-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>`;
+  let html = '';
+  let renderedGroups = 0;
+  for (const g of groups) {
+    const items = catalog.filter(c => c.category === g.key);
+    if (!items.length) continue;
+    if (renderedGroups > 0) html += `<div class="mp-sep"></div>`;
+    html += `<div class="mp-group-label">${g.label}</div>`;
+    for (const item of items) {
+      const meta = MODEL_META[item.id] || { ico: MODEL_META['qwen2.5-coder:7b'].ico, vi: item.badge, en: item.badge };
+      const title = SHORT_MODEL_NAMES[item.id] || item.name;
+      const sub = currentLang === 'en' ? meta.en : meta.vi;
+      const isSel = item.id === selectedId;
+      html += `<button type="button" class="mp-option ${isSel ? 'selected' : ''}" onclick="selectModelFor('${target}','${item.id}')">
+        <span class="mp-opt-ico">${meta.ico}</span>
+        <span class="mp-opt-body">
+          <div class="mp-opt-title">${escapeHtml(title)}</div>
+          <div class="mp-opt-sub">${escapeHtml(sub)}</div>
+        </span>
+        ${checkSvg}
+      </button>`;
+    }
+    renderedGroups++;
+  }
+  menu.innerHTML = html;
+}
+
+function populateModelSelect() {
+  const chatMeta = MODEL_META[currentChatModel] || MODEL_META['qwen2.5-coder:7b'];
+  const agentMeta = MODEL_META[currentAgentModel] || MODEL_META['coder-game-2d3d:7b'];
+  const cName = document.getElementById('chatModelName');
+  const cIco = document.getElementById('chatModelIco');
+  if (cName) cName.textContent = SHORT_MODEL_NAMES[currentChatModel] || currentChatModel;
+  if (cIco) cIco.innerHTML = chatMeta.ico;
+
+  const aName = document.getElementById('agentModelName');
+  const aIco = document.getElementById('agentModelIco');
+  if (aName) aName.textContent = SHORT_MODEL_NAMES[currentAgentModel] || currentAgentModel;
+  if (aIco) aIco.innerHTML = agentMeta.ico;
+
+  renderPickerMenu('chatModelMenu', 'chat', currentChatModel);
+  renderPickerMenu('agentModelMenu', 'agent', currentAgentModel);
 }
 
 async function freeVram() {
@@ -1623,8 +1778,7 @@ function getCurrentConv() { return conversations.find(c => c.id === currentConvI
 
 function useStarter(idx) {
   const s = I18N[currentLang].starters[idx];
-  const sel = document.getElementById('modelSelect');
-  if ([...sel.options].some(o => o.value === s.model)) { sel.value = s.model; onModelChange(); }
+  selectModelFor('chat', s.model);
   chatInputEl.value = s.prompt;
   autoResizeInput();
   chatInputEl.focus();
@@ -1694,9 +1848,8 @@ function loadImageFile(file) {
     attachedImageBase64 = attachedImageDataUrl.split(',')[1];
     document.getElementById('imgPreviewThumb').src = attachedImageDataUrl;
     document.getElementById('imgPreviewBar').style.display = 'flex';
-    const sel = document.getElementById('modelSelect');
-    if (!['qwen3.5:4b', 'gemma4:e4b'].includes(sel.value) && [...sel.options].some(o => o.value === 'qwen3.5:4b')) {
-      sel.value = 'qwen3.5:4b'; onModelChange();
+    if (!['qwen3.5:4b', 'gemma4:e4b'].includes(currentChatModel)) {
+      selectModelFor('chat', 'qwen3.5:4b');
     }
   };
   reader.readAsDataURL(file);
@@ -1727,7 +1880,7 @@ async function sendOrStop() {
   const text = chatInputEl.value.trim();
   if (!text && !attachedImageBase64) return;
 
-  const model = document.getElementById('modelSelect').value;
+  const model = currentChatModel || 'qwen2.5-coder:7b';
   const conv = getCurrentConv();
   if (conv.messages.length === 0 && text) {
     conv.title = text.slice(0, 38);
@@ -2208,7 +2361,7 @@ async function sendAgentOrStop() {
   const text = agentInputEl.value.trim();
   if (!text) return;
 
-  const model = document.getElementById('agentModelSelect').value || 'coder-game-2d3d:7b';
+  const model = currentAgentModel || 'coder-game-2d3d:7b';
   agentMessages.push({ role: 'user', content: text });
   const aiMsg = { role: 'assistant', content: '', applied: false };
   agentMessages.push(aiMsg);
