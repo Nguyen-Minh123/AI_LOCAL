@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MinhPhe studio</title>
-<link rel="icon" type="image/svg+xml" href="/logo.svg" />
+<link rel="icon" type="image/svg+xml" href="/logo.svg?v=2" />
 <style>
   :root, [data-theme="dark"] {
     --bg: #0b0c10;
@@ -177,7 +177,7 @@
     justify-content: space-between;
   }
   .brand-left { display: flex; align-items: center; gap: 10px; }
-  .brand-emblem { width: 30px; height: 30px; flex-shrink: 0; filter: drop-shadow(0 2px 8px rgba(99,102,241,0.32)); }
+  .brand-emblem { width: 30px; height: 30px; flex-shrink: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.35)); }
   .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; color: var(--text); }
   .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
   .status-dot.off { background: var(--red); }
@@ -309,8 +309,8 @@
   .welcome { max-width: 700px; width: 100%; margin: auto; padding: 20px 0; }
   .welcome-hero { text-align: center; margin-bottom: 28px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .welcome-emblem {
-    width: 56px; height: 56px;
-    filter: drop-shadow(0 8px 24px rgba(99,102,241,0.38));
+    width: 58px; height: 58px;
+    filter: drop-shadow(0 8px 22px rgba(0,0,0,0.42));
   }
   .welcome-hero h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
   .starter-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -516,7 +516,7 @@
 <aside id="sidebar" class="sidebar">
   <div class="brand">
     <div class="brand-left">
-      <img src="/logo.svg" alt="MinhPhe studio" class="brand-emblem" />
+      <img src="/logo.svg?v=2" alt="MinhPhe studio" class="brand-emblem" />
       <span class="brand-name">MinhPhe studio</span>
     </div>
     <span id="statusDot" class="status-dot" data-tip="Đang kiểm tra..." data-tip-pos="left"></span>
@@ -1192,7 +1192,7 @@ function renderChat() {
     box.innerHTML = `
       <div class="welcome">
         <div class="welcome-hero">
-          <img src="/logo.svg" alt="MinhPhe studio" class="welcome-emblem" />
+          <img src="/logo.svg?v=2" alt="MinhPhe studio" class="welcome-emblem" />
           <h2>MinhPhe studio</h2>
         </div>
         <div class="starter-grid">
@@ -1224,7 +1224,7 @@ function renderChat() {
       thinkHtml = `<details class="think-box"><summary>Suy luận</summary><div class="think-content">${escapeHtml(thinkingText)}</div></details>`;
     }
     const imgHtml = m.imagePreview ? `<img class="attached-img" src="${m.imagePreview}" alt="attached" />` : '';
-    const label = isUser ? '' : `<div class="msg-head"><img src="/logo.svg" class="msg-avatar" alt="AI" /><span>${escapeHtml(SHORT_MODEL_NAMES[m.model] || m.model || 'MinhPhe studio')}</span></div>`;
+    const label = isUser ? '' : `<div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" alt="AI" /><span>${escapeHtml(SHORT_MODEL_NAMES[m.model] || m.model || 'MinhPhe studio')}</span></div>`;
 
     return `
       <div class="msg ${isUser ? 'user' : 'assistant'}" id="msg-${idx}">
