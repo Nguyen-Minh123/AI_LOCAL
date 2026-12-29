@@ -1,0 +1,11 @@
+﻿{
+    "negativePrompt":  "blurry, low quality, watermark, text, deformed, ugly",
+    "height":  512,
+    "elapsedSec":  23.5,
+    "seamless":  false,
+    "seed":  42,
+    "model":  "DreamShaper_8_pruned.safetensors",
+    "width":  512,
+    "prompt":  "fantasy RPG game inventory icon, legendary glowing blue crystal sword, stylized hand-painted game asset, centered, clean dark background, sharp details",
+    "steps":  20
+}

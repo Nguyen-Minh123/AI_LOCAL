@@ -1,0 +1,16 @@
+=========================================================================
+NHÓM 4: TẠO HÌNH ẢNH OFFLINE CHO GAME 2D/3D, APP & WEB
+=========================================================================
+
+Động cơ chạy: stable-diffusion.cpp (Bản Vulkan hỗ trợ Tensor Cores RTX 5060)
+Mô hình tạo ảnh: DreamShaper_8_pruned.safetensors (~2.1 GB)
+
+Cách sử dụng dễ nhất:
+- Chạy file D:\AI_Models\KHOI_DONG_AI_STUDIO.bat
+- Chuyển sang tab "🎨 Xưởng Vẽ AI (Game / App / Web)"
+- Bạn có thể gõ tiếng Việt rồi bấm nút "✨ Dịch Tiếng Việt -> Prompt Anh" để AI cục bộ tự viết câu lệnh vẽ chuẩn xác nhất!
+- Đặc biệt có chế độ "🔁 Seamless Texture" (--circular) giúp tạo ảnh vật liệu gạch, cỏ, đá, kim loại lặp lại không lộ viền ghép cho Game 3D (Unity/Unreal/Godot) và Tilemap Game 2D!
+
+Nơi lưu ảnh đã vẽ:
+- Tất cả file ảnh PNG gốc được lưu tại:
+  D:\AI_Models\04_Mo_Hinh_Tao_Hinh_Anh_Game_Web\Output_Images\

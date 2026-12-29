@@ -1,0 +1,22 @@
+# Heavy AI model weights & portable runtimes (exceed GitHub 100MB file limit)
+# Use CAI_DAT_TU_DONG.bat after cloning to automatically download them locally.
+Kho_Du_Lieu_Models/
+Runtime/
+*.safetensors
+*.ckpt
+*.gguf
+*.bin
+*.zip
+
+# Local isolated home, Ollama private keys (id_ed25519), logs, temp, and personal chat history
+System/
+
+# User-generated images (keep only the small demo sample icon)
+04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/*
+!04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/Demo_RPG_Crystal_Sword_Icon.png
+!04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/Demo_RPG_Crystal_Sword_Icon.json
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini

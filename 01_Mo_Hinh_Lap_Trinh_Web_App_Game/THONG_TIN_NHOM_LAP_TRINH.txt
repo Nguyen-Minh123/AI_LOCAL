@@ -1,0 +1,21 @@
+=========================================================================
+NHÓM 1: CHUYÊN LẬP TRÌNH DỰ ÁN LỚN — WEB, APP, GAME 2D & 3D (ƯU TIÊN SỐ 1)
+=========================================================================
+
+Các mô hình trong nhóm này được tối ưu riêng cho cấu hình của bạn:
+Intel Core i5-14600K + NVIDIA RTX 5060 (8 GB VRAM) + 32 GB RAM.
+
+1. qwen2.5-coder:7b (4.7 GB - Chạy 100% trên VRAM RTX 5060, siêu nhanh)
+   - Khi nào dùng: Viết code hàng ngày cho mọi ngôn ngữ (HTML/CSS/JS/TS, Python, C#, C++, Dart, SQL...).
+
+2. coder-game-2d3d:7b (Chuyên gia Làm Game 2D & 3D - Ngữ cảnh mở rộng 16K)
+   - Khi nào dùng: Lập trình Unity (C#, ECS, Physics, HLSL Shader), Godot 4 (GDScript/C#), Unreal Engine 5 (C++), Three.js / Phaser 3. Đã được cấu hình sẵn nguyên tắc tối ưu FPS và tránh giật lag (GC allocation).
+
+3. coder-web-app:7b (Chuyên gia Full-Stack Web & Mobile App - Ngữ cảnh mở rộng 16K)
+   - Khi nào dùng: Xây dựng dự án Web lớn (React, Next.js, Vue, Node.js, FastAPI, PostgreSQL/SQLite) và ứng dụng di động/máy tính (Flutter, React Native, Electron, .NET).
+
+4. qwen2.5-coder:14b (9.0 GB - Kiến trúc sư Dự án lớn 14 Tỷ tham số)
+   - Khi nào dùng: Khi cần thiết kế kiến trúc hệ thống phức tạp, viết các module dài, refactor code khó. Mô hình này tận dụng cả 8GB VRAM RTX 5060 kết hợp 32GB RAM hệ thống.
+
+5. qwen2.5-coder:1.5b (986 MB - Gợi ý code tức thì < 0.1 giây)
+   - Khi nào dùng: Dùng làm AI tự động điền dòng code (Tab-Autocomplete) khi bạn kết nối vào VS Code.

@@ -1,0 +1,51 @@
+{
+  "models": [
+    {
+      "title": "Coder Game 2D/3D (Offline RTX 5060)",
+      "provider": "ollama",
+      "model": "coder-game-2d3d:7b",
+      "apiBase": "http://127.0.0.1:11434"
+    },
+    {
+      "title": "Coder Web & App (Offline RTX 5060)",
+      "provider": "ollama",
+      "model": "coder-web-app:7b",
+      "apiBase": "http://127.0.0.1:11434"
+    },
+    {
+      "title": "Qwen 2.5 Coder 7B (Nhanh)",
+      "provider": "ollama",
+      "model": "qwen2.5-coder:7b",
+      "apiBase": "http://127.0.0.1:11434"
+    },
+    {
+      "title": "Kien Truc Su 14B (Du an lon)",
+      "provider": "ollama",
+      "model": "qwen2.5-coder:14b",
+      "apiBase": "http://127.0.0.1:11434"
+    },
+    {
+      "title": "DeepSeek-R1 8B (Phan tich & Debug kho)",
+      "provider": "ollama",
+      "model": "deepseek-r1:8b",
+      "apiBase": "http://127.0.0.1:11434"
+    },
+    {
+      "title": "Qwen 3.5 Vision (Doc anh UI/Loi)",
+      "provider": "ollama",
+      "model": "qwen3.5:4b",
+      "apiBase": "http://127.0.0.1:11434"
+    }
+  ],
+  "tabAutocompleteModel": {
+    "title": "Qwen Coder 1.5B Autocomplete",
+    "provider": "ollama",
+    "model": "qwen2.5-coder:1.5b",
+    "apiBase": "http://127.0.0.1:11434"
+  },
+  "embeddingsProvider": {
+    "provider": "ollama",
+    "model": "nomic-embed-text",
+    "apiBase": "http://127.0.0.1:11434"
+  }
+}

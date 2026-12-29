@@ -1,0 +1,14 @@
+=========================================================================
+NHÓM 5: ĐỌC HIỂU TOÀN BỘ THƯ MỤC DỰ ÁN LỚN (CODEBASE RAG & VS CODE COPILOT)
+=========================================================================
+
+Các mô hình phục vụ tích hợp IDE (VS Code):
+- nomic-embed-text (274 MB): Mô hình Vector Embedding chuyên lập chỉ mục (index) hàng trăm file mã nguồn trong dự án lớn để AI tìm kiếm ngữ nghĩa offline.
+- qwen2.5-coder:1.5b (986 MB): Mô hình gợi ý code tức thì khi gõ phím (Tab-Autocomplete).
+
+Cách gắn vào VS Code làm "GitHub Copilot Offline Miễn Phí":
+1. Cài đặt Extension miễn phí tên là "Continue" trên VS Code.
+2. Mở file config.json của Continue và chép nội dung từ file:
+   D:\AI_Models\05_Mo_Hinh_Doc_Codebase_Du_An_Lon\cau_hinh_vscode_continue.json
+3. Luôn mở KHOI_DONG_AI_STUDIO.bat (hoặc để ollama.exe chạy ngầm) trước khi mở VS Code.
+4. Trong khung chat Continue của VS Code, gõ @codebase kèm câu hỏi để AI đọc toàn bộ dự án của bạn 100% offline!

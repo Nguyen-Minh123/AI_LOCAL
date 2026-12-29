@@ -1,0 +1,15 @@
+=========================================================================
+NHÓM 3: ĐA PHƯƠNG THỨC (ĐỌC HÌNH ẢNH UI / LỖI) & TRỢ LÝ ĐA NĂNG TIẾNG VIỆT
+=========================================================================
+
+1. qwen3.5:4b (3.3 GB - Multimodal Vision + Thinking)
+   - Điểm mạnh: Có "đôi mắt" đọc hiểu hình ảnh cực nhanh trên 8GB VRAM.
+   - Ứng dụng cho lập trình:
+     + Chụp màn hình thông báo lỗi (Unity/VS Code/Trình duyệt) -> Dán thẳng (Ctrl+V) vào giao diện Web AI Studio để AI đọc lỗi và chỉ cách sửa.
+     + Gửi ảnh vẽ phác thảo giao diện Web/App -> Yêu cầu AI viết thành code HTML/CSS/Flutter tương ứng.
+
+2. gemma4:e4b (6.6 GB - Google Gemma 4 Đa phương thức & Sáng tạo)
+   - Điểm mạnh: Mô hình thế hệ mới của Google, tiếng Việt tự nhiên, hỗ trợ cả đọc ảnh lẫn suy luận.
+   - Ứng dụng cho dự án lớn:
+     + Viết tài liệu thiết kế Game (Game Design Document - GDD): cốt truyện, lời thoại NPC, hệ thống nhiệm vụ.
+     + Viết tài liệu đặc tả sản phẩm Web/App (PRD), hướng dẫn sử dụng, dịch thuật đa ngôn ngữ cho App/Game.

@@ -1,0 +1,14 @@
+=========================================================================
+NHÓM 2: PHÂN TÍCH, SUY LUẬN SÂU & GIẢI THUẬT (REASONING & ANALYSIS)
+=========================================================================
+
+Mô hình chủ lực: deepseek-r1:8b (5.2 GB - Chạy 100% trên VRAM RTX 5060)
+
+Điểm đặc biệt:
+- Đây là mô hình Suy luận chuỗi tư duy (Chain-of-Thought). Trước khi đưa ra câu trả lời, AI sẽ tự nháp, phản biện và kiểm tra logic bên trong khung <think>...</think>.
+
+Khi nào nên chọn mô hình này?
+- Phân tích yêu cầu dự án lớn, chia nhỏ lộ trình phát triển Web / App / Game.
+- Tìm lỗi khó (bug logic ngầm, race condition, rò rỉ bộ nhớ).
+- Tính toán toán học Game 3D & 2D: Vector, Ma trận, Quaternion, Raycasting, Thuật toán tìm đường A* (Pathfinding), cân bằng kinh tế/sát thương trong Game RPG.
+- Thiết kế sơ đồ Cơ sở dữ liệu (Database Schema) phức tạp.
