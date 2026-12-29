@@ -89,4 +89,10 @@ if (-not (Test-Path $sdModel)) {
   Write-Host "`n[4/4] Da co DreamShaper_8_pruned.safetensors." -ForegroundColor Green
 }
 
-Write-Host "`n[HOAN TAT] Hay chay KHOI_DONG_AI_STUDIO.bat de bat dau su dung 100% Offline!" -ForegroundColor Green
+# 5. Build native Windows Desktop App MinhPhe_Studio.exe if missing
+if (-not (Test-Path "$root\MinhPhe_Studio.exe") -and (Test-Path "$root\Studio_Desktop_App\build_app.ps1")) {
+  Write-Host "`n[5/5] Dang bien dich ung dung Desktop MinhPhe_Studio.exe..." -ForegroundColor Yellow
+  & "$root\Studio_Desktop_App\build_app.ps1"
+}
+
+Write-Host "`n[HOAN TAT] Hay chay MinhPhe_Studio.exe de bat dau su dung 100% Offline!" -ForegroundColor Green

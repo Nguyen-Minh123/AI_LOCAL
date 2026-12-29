@@ -11,6 +11,9 @@ Runtime/
 # Local isolated home, Ollama private keys (id_ed25519), logs, temp, and personal chat history
 System/
 
+# User workspace projects created inside MinhPhe studio
+Projects/
+
 # User-generated images (keep only the small demo sample icon)
 04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/*
 !04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/Demo_RPG_Crystal_Sword_Icon.png

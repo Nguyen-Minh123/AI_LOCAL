@@ -4,6 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MinhPhe studio</title>
+<meta name="theme-color" content="#000000" />
+<link rel="manifest" href="/manifest.json" />
 <link rel="icon" type="image/svg+xml" href="/logo.svg?v=2" />
 <style>
   :root, [data-theme="dark"] {
@@ -186,7 +188,7 @@
   .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
   .status-dot.off { background: var(--red); }
 
-  /* Segmented 3-Icon Workspace Rail */
+  /* Segmented 4-Icon Workspace Rail */
   .mode-rail {
     margin: 4px 12px 10px;
     padding: 3px;
@@ -194,7 +196,7 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 3px;
   }
   .mode-btn {
@@ -513,6 +515,95 @@
   }
   .modal-bg.open { display: flex; }
   .modal-img { max-width: 90vw; max-height: 88vh; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); }
+
+  /* Antigravity-Style 3-Pane Workspace IDE View */
+  .ws-layout { display: flex; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+  .ws-explorer {
+    width: 228px; background: var(--sidebar); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .ws-head {
+    height: 42px; padding: 0 8px 0 11px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    background: var(--bg); flex-shrink: 0;
+  }
+  .ws-folder-name {
+    font-size: 12px; font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100px;
+  }
+  .ws-tree { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 1px; }
+  .ws-item {
+    padding: 5px 8px; border-radius: 6px; font-size: 12.4px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    color: var(--text-2); transition: 0.1s;
+  }
+  .ws-item:hover { background: var(--surface-2); color: var(--text); }
+  .ws-item.active { background: var(--surface-2); color: var(--text); font-weight: 600; }
+  .ws-item-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .ws-item-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-item-del { opacity: 0; background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px; }
+  .ws-item:hover .ws-item-del { opacity: 0.8; }
+  .ws-item-del:hover { opacity: 1; color: var(--red); }
+
+  .ws-center { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; border-right: 1px solid var(--border); }
+  .ws-editor-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+  #wsEditor {
+    flex: 1; width: 100%; border: none; outline: none; resize: none;
+    background: var(--code-bg); color: var(--text);
+    font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-size: 13.2px; line-height: 1.58; padding: 14px 16px; tab-size: 2;
+  }
+  .ws-preview-overlay {
+    display: none; position: absolute; inset: 0; background: var(--bg);
+    flex-direction: column; z-index: 20;
+  }
+  .ws-preview-overlay.open { display: flex; }
+  .ws-preview-overlay iframe { flex: 1; border: none; background: #fff; }
+
+  .ws-terminal {
+    height: 190px; border-top: 1px solid var(--border); background: var(--bg);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .ws-terminal.hidden { display: none; }
+  .ws-term-out {
+    flex: 1; overflow-y: auto; padding: 8px 12px;
+    font-family: Consolas, monospace; font-size: 12px; line-height: 1.5;
+    color: var(--text-2); white-space: pre-wrap;
+  }
+  .ws-term-in-row {
+    display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+    border-top: 1px solid var(--border); background: var(--surface);
+  }
+  .ws-term-in {
+    flex: 1; background: transparent; border: none; outline: none; color: var(--text);
+    font-family: Consolas, monospace; font-size: 12.5px;
+  }
+
+  .ws-agent {
+    width: 390px; min-width: 320px; background: var(--bg);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .ws-agent-scroll {
+    flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .agent-file-card {
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 9px; padding: 8px 10px; margin: 6px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px;
+  }
+  .agent-file-card code { color: var(--text); font-family: Consolas, monospace; font-weight: 600; }
+  .ws-agent-composer {
+    padding: 10px; border-top: 1px solid var(--border); background: var(--bg);
+  }
+  .ws-agent-box {
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 12px; padding: 8px 10px;
+  }
+  #agentInput {
+    width: 100%; background: transparent; border: none; outline: none; resize: none;
+    color: var(--text); font-family: inherit; font-size: 13px; min-height: 38px; max-height: 130px;
+  }
 </style>
 </head>
 <body>
@@ -526,15 +617,18 @@
     <span id="statusDot" class="status-dot" data-tip="Đang kiểm tra..." data-tip-pos="left"></span>
   </div>
 
-  <!-- 3-Icon Segmented Workspace Switcher -->
+  <!-- 4-Icon Segmented Workspace Switcher -->
   <nav class="mode-rail">
-    <button class="mode-btn active" onclick="switchView('chat', this)" data-tip="Lập trình, Phân tích & Đọc ảnh" data-tip-pos="bottom">
+    <button class="mode-btn active" onclick="switchView('chat', this)" data-tip="Chat & Chạy thử" data-tip-pos="bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
     </button>
-    <button class="mode-btn" onclick="switchView('image', this)" data-tip="Xưởng vẽ AI (Game / Web / App)" data-tip-pos="bottom">
+    <button class="mode-btn" onclick="switchView('workspace', this)" data-tip="Workspace Agent (Dự án)" data-tip-pos="bottom">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    </button>
+    <button class="mode-btn" onclick="switchView('image', this)" data-tip="Xưởng vẽ AI" data-tip-pos="bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
     </button>
-    <button class="mode-btn" onclick="switchView('vscode', this)" data-tip="VS Code & API Cục bộ" data-tip-pos="bottom">
+    <button class="mode-btn" onclick="switchView('vscode', this)" data-tip="VS Code & API" data-tip-pos="bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
     </button>
   </nav>
@@ -658,6 +752,109 @@
           <iframe id="previewFrame" sandbox="allow-scripts allow-modals allow-pointer-lock" title="Live Preview"></iframe>
         </div>
       </aside>
+    </div>
+  </section>
+
+  <!-- VIEW 1B: WORKSPACE AGENT IDE (ANTIGRAVITY MODE) -->
+  <section id="view-workspace" class="view">
+    <div class="ws-layout">
+      <!-- Explorer -->
+      <div class="ws-explorer">
+        <div class="ws-head">
+          <span id="wsFolderTitle" class="ws-folder-name" title="Thư mục dự án">Projects</span>
+          <div style="display:flex;gap:2px;">
+            <button class="icon-btn sm" onclick="browseWorkspace()" data-tip="Mở thư mục dự án" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </button>
+            <button class="icon-btn sm" onclick="createNewProject()" data-tip="Tạo dự án mới" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+            </button>
+            <button class="icon-btn sm" onclick="createNewFile()" data-tip="Tạo file mới" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            </button>
+            <button class="icon-btn sm" onclick="loadWorkspaceTree()" data-tip="Làm mới" data-tip-pos="left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="wsTree" class="ws-tree"></div>
+      </div>
+
+      <!-- Center Code Editor + Terminal -->
+      <div class="ws-center">
+        <div class="ws-head">
+          <span id="wsActiveFile" style="font-family:Consolas,monospace;font-size:12.2px;color:var(--text-2);">Chưa mở file</span>
+          <div style="display:flex;gap:4px;">
+            <button class="icon-btn sm" onclick="saveCurrentFile()" data-tip="Lưu (Ctrl+S)" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            </button>
+            <button id="wsRunBtn" class="icon-btn sm accent-solid" onclick="toggleWorkspacePreview()" data-tip="Chạy thử dự án Web / Game 2D" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+            <button id="wsTermToggleBtn" class="icon-btn sm active" onclick="toggleWsTerminal()" data-tip="Bật / Tắt Terminal" data-tip-pos="left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="ws-editor-wrap">
+          <textarea id="wsEditor" spellcheck="false" placeholder="Chọn một file bên trái hoặc yêu cầu AI Agent bên phải tự tạo dự án..."></textarea>
+          <div id="wsPreviewOverlay" class="ws-preview-overlay">
+            <div class="ws-head">
+              <span id="wsPreviewPath" style="font-size:12px;font-weight:600;color:var(--text-2);">Chạy thử dự án cục bộ</span>
+              <div style="display:flex;gap:4px;">
+                <button class="icon-btn sm" onclick="reloadWsPreview()" data-tip="Tải lại" data-tip-pos="bottom">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
+                <button class="icon-btn sm" onclick="toggleWorkspacePreview(false)" data-tip="Quay lại code" data-tip-pos="left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+            <iframe id="wsPreviewFrame" sandbox="allow-scripts allow-modals allow-pointer-lock allow-same-origin"></iframe>
+          </div>
+        </div>
+        <div id="wsTerminal" class="ws-terminal">
+          <div id="wsTermOut" class="ws-term-out">MinhPhe studio Terminal (PowerShell) • Sẵn sàng chạy lệnh trong thư mục dự án.</div>
+          <div class="ws-term-in-row">
+            <span style="font-family:Consolas,monospace;font-size:12px;color:var(--muted);">PS&gt;</span>
+            <input id="wsTermIn" class="ws-term-in" type="text" placeholder="Gõ lệnh (VD: node main.js, python app.py, dir) rồi nhấn Enter..." />
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Pane: AI Coding Agent (Auto-creates & edits project files) -->
+      <div class="ws-agent">
+        <div class="ws-head">
+          <select id="agentModelSelect" class="model-pill" style="height:26px;font-size:11.8px;max-width:190px;" title="Chọn mô hình Agent"></select>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <label style="display:flex;align-items:center;gap:4px;font-size:11.2px;color:var(--muted);cursor:pointer;" title="Tự động ghi file AI viết vào thư mục dự án">
+              <input id="agentAutoApply" type="checkbox" checked style="cursor:pointer;" />
+              Auto
+            </label>
+            <button class="icon-btn sm" onclick="clearAgentChat()" data-tip="Xóa phiên Agent" data-tip-pos="left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="wsAgentScroll" class="ws-agent-scroll">
+          <div style="margin:auto;text-align:center;color:var(--muted);font-size:12.5px;padding:16px;line-height:1.6;">
+            <img src="/logo.svg?v=2" style="width:36px;height:36px;margin-bottom:8px;" alt="Agent" /><br/>
+            <strong style="color:var(--text);">MinhPhe Agent</strong><br/>
+            Tự động đọc cây file, tạo mới &amp; chỉnh sửa mã nguồn trong thư mục dự án.<br/>
+            <span style="font-size:11.5px;">VD: "Tạo game Flappy Bird hoàn chỉnh gồm index.html, style.css, game.js"</span>
+          </div>
+        </div>
+        <div class="ws-agent-composer">
+          <div class="ws-agent-box">
+            <textarea id="agentInput" placeholder="Giao việc cho Agent (tạo dự án, thêm tính năng, sửa bug file đang mở)..."></textarea>
+            <div style="display:flex;justify-content:flex-end;margin-top:4px;">
+              <button id="agentSendBtn" class="send-circle" onclick="sendAgentOrStop()" data-tip="Chạy Agent (Enter)" data-tip-pos="left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1041,6 +1238,7 @@ function switchView(name, btn) {
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   document.getElementById('togglePreviewBtn').style.display = name === 'chat' ? 'inline-flex' : 'none';
+  if (name === 'workspace') initWorkspaceView();
   if (name === 'image') loadImages();
   if (name === 'vscode') loadVsCodeConfig();
 }
@@ -1110,6 +1308,13 @@ function populateModelSelect() {
   sel.innerHTML = html;
   if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
   onModelChange();
+  const agentSel = document.getElementById('agentModelSelect');
+  if (agentSel) {
+    const prevA = agentSel.value;
+    agentSel.innerHTML = html;
+    if (prevA && [...agentSel.options].some(o => o.value === prevA)) agentSel.value = prevA;
+    else if ([...agentSel.options].some(o => o.value === 'coder-game-2d3d:7b')) agentSel.value = 'coder-game-2d3d:7b';
+  }
 }
 
 function onModelChange() {
@@ -1502,6 +1707,353 @@ function copyVsCodeConfig(btn) {
   navigator.clipboard.writeText(vsCodeRawJson);
   btn.innerHTML = SVG_CHECK;
   setTimeout(() => btn.innerHTML = SVG_COPY, 1400);
+}
+
+/* ================= WORKSPACE AGENT IDE (ANTIGRAVITY MODE) ================= */
+let wsPath = '';
+let wsItems = [];
+let wsOpenFile = '';
+let wsDirty = false;
+let agentMessages = [];
+let agentAbort = null;
+
+async function initWorkspaceView() {
+  await loadWorkspaceTree();
+}
+
+async function loadWorkspaceTree() {
+  try {
+    const r = await fetch('/api/workspace/tree');
+    const d = await r.json();
+    wsPath = d.workspace || '';
+    wsItems = d.items || [];
+    const folderName = wsPath.split(/[\\/]/).filter(Boolean).pop() || wsPath;
+    const titleEl = document.getElementById('wsFolderTitle');
+    titleEl.textContent = folderName;
+    titleEl.title = wsPath;
+
+    const treeEl = document.getElementById('wsTree');
+    if (!wsItems.length) {
+      treeEl.innerHTML = `<div style="padding:12px 8px;font-size:12px;color:var(--muted);">Thư mục đang trống.<br/>Bấm <b>+</b> tạo file hoặc giao việc cho <b>MinhPhe Agent</b> bên phải!</div>`;
+      return;
+    }
+    treeEl.innerHTML = wsItems.map(it => {
+      const depth = it.path.split('/').length - 1;
+      const pad = 8 + depth * 12;
+      if (it.type === 'dir') {
+        return `<div class="ws-item" style="padding-left:${pad}px;color:var(--muted);cursor:default;">
+          <span class="ws-item-left">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span class="ws-item-name">${escapeHtml(it.name)}</span>
+          </span>
+        </div>`;
+      }
+      const enc = encodeURIComponent(it.path);
+      return `<div class="ws-item ${it.path === wsOpenFile ? 'active' : ''}" style="padding-left:${pad}px;" onclick="openWorkspaceFile('${enc}')">
+        <span class="ws-item-left">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="ws-item-name">${escapeHtml(it.name)}</span>
+        </span>
+        <button class="ws-item-del" onclick="deleteWorkspaceFile('${enc}', event)" title="Xóa file">✕</button>
+      </div>`;
+    }).join('');
+  } catch (_) {}
+}
+
+async function browseWorkspace() {
+  const r = await fetch('/api/workspace/browse', { method: 'POST' });
+  const d = await r.json();
+  if (d.error) alert(d.error);
+  if (d.ok) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = 'Chưa mở file'; await loadWorkspaceTree(); }
+}
+
+async function createNewProject() {
+  const name = prompt('Nhập tên thư mục dự án mới (sẽ tạo trong D:\\AI_Models\\Projects\\):', 'MyGame2D');
+  if (!name || !name.trim()) return;
+  const r = await fetch('/api/workspace/open', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ createName: name.trim() })
+  });
+  const d = await r.json();
+  if (d.error) alert(d.error);
+  else { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = 'Chưa mở file'; await loadWorkspaceTree(); }
+}
+
+async function createNewFile() {
+  const rel = prompt('Nhập tên file mới (VD: index.html hoặc src/game.js):', 'index.html');
+  if (!rel || !rel.trim()) return;
+  await fetch('/api/workspace/file', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: rel.trim(), content: '' })
+  });
+  await loadWorkspaceTree();
+  await openWorkspaceFile(encodeURIComponent(rel.trim()));
+}
+
+async function openWorkspaceFile(encPath) {
+  const rel = decodeURIComponent(encPath);
+  const r = await fetch('/api/workspace/file?path=' + encodeURIComponent(rel));
+  const d = await r.json();
+  if (!r.ok || d.error) { alert(d.error || 'Không mở được file'); return; }
+  wsOpenFile = rel;
+  wsDirty = false;
+  document.getElementById('wsActiveFile').textContent = rel;
+  document.getElementById('wsEditor').value = d.content || '';
+  toggleWorkspacePreview(false);
+  loadWorkspaceTree();
+}
+
+async function saveCurrentFile() {
+  if (!wsOpenFile) return;
+  const content = document.getElementById('wsEditor').value;
+  const r = await fetch('/api/workspace/file', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: wsOpenFile, content })
+  });
+  if (r.ok) {
+    wsDirty = false;
+    document.getElementById('wsActiveFile').textContent = wsOpenFile + ' ✓';
+    setTimeout(() => { if (!wsDirty) document.getElementById('wsActiveFile').textContent = wsOpenFile; }, 1200);
+  }
+}
+
+async function deleteWorkspaceFile(encPath, ev) {
+  ev.stopPropagation();
+  const rel = decodeURIComponent(encPath);
+  if (!confirm(`Xóa tệp ${rel}?`)) return;
+  await fetch('/api/workspace/file?path=' + encodeURIComponent(rel), { method: 'DELETE' });
+  if (wsOpenFile === rel) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = 'Chưa mở file'; }
+  loadWorkspaceTree();
+}
+
+const wsEditorEl = document.getElementById('wsEditor');
+wsEditorEl.addEventListener('input', () => {
+  if (wsOpenFile && !wsDirty) { wsDirty = true; document.getElementById('wsActiveFile').textContent = wsOpenFile + ' ●'; }
+});
+wsEditorEl.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveCurrentFile(); }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = wsEditorEl.selectionStart, end = wsEditorEl.selectionEnd;
+    wsEditorEl.value = wsEditorEl.value.slice(0, s) + '  ' + wsEditorEl.value.slice(end);
+    wsEditorEl.selectionStart = wsEditorEl.selectionEnd = s + 2;
+  }
+});
+
+function toggleWorkspacePreview(forceState) {
+  const ov = document.getElementById('wsPreviewOverlay');
+  const open = typeof forceState === 'boolean' ? forceState : !ov.classList.contains('open');
+  ov.classList.toggle('open', open);
+  if (open) reloadWsPreview();
+}
+function reloadWsPreview() {
+  let target = wsOpenFile && /\.html?$/i.test(wsOpenFile) ? wsOpenFile : '';
+  if (!target) {
+    const found = wsItems.find(i => i.type === 'file' && /index\.html?$/i.test(i.name)) || wsItems.find(i => i.type === 'file' && /\.html?$/i.test(i.name));
+    target = found ? found.path : 'index.html';
+  }
+  document.getElementById('wsPreviewPath').textContent = 'Live: ' + target;
+  document.getElementById('wsPreviewFrame').src = `/api/workspace/serve/${encodeURI(target)}?t=${Date.now()}`;
+}
+
+function toggleWsTerminal() {
+  const el = document.getElementById('wsTerminal');
+  el.classList.toggle('hidden');
+  document.getElementById('wsTermToggleBtn').classList.toggle('active', !el.classList.contains('hidden'));
+}
+
+async function runWorkspaceCommand(cmd) {
+  const outEl = document.getElementById('wsTermOut');
+  document.getElementById('wsTerminal').classList.remove('hidden');
+  outEl.textContent += `\n\nPS ${wsPath}> ${cmd}\n`;
+  outEl.scrollTop = outEl.scrollHeight;
+  const r = await fetch('/api/workspace/run', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command: cmd })
+  });
+  const d = await r.json();
+  if (d.stdout) outEl.textContent += d.stdout;
+  if (d.stderr) outEl.textContent += `\n[stderr] ${d.stderr}`;
+  outEl.textContent += `\n(exit: ${d.exitCode})`;
+  outEl.scrollTop = outEl.scrollHeight;
+  loadWorkspaceTree();
+}
+
+document.getElementById('wsTermIn').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const v = e.target.value.trim();
+    if (!v) return;
+    e.target.value = '';
+    runWorkspaceCommand(v);
+  }
+});
+
+/* Antigravity-Style AI Agent inside Workspace */
+function clearAgentChat() {
+  agentMessages = [];
+  renderAgentChat();
+}
+
+function parseAgentFiles(text) {
+  const files = [];
+  const regex = /```file:([^\n`]+)\n([\s\S]*?)```/g;
+  let m;
+  while ((m = regex.exec(text)) !== null) {
+    files.push({ path: m[1].trim(), content: m[2] });
+  }
+  const cmds = [];
+  const cmdRe = /```cmd\n([\s\S]*?)```/g;
+  while ((m = cmdRe.exec(text)) !== null) {
+    cmds.push(m[1].trim());
+  }
+  return { files, cmds };
+}
+
+async function applyAgentFile(pathEnc, contentEnc, btn) {
+  const rel = decodeURIComponent(pathEnc);
+  const content = decodeURIComponent(contentEnc);
+  const r = await fetch('/api/workspace/file', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: rel, content })
+  });
+  if (r.ok) {
+    if (btn) btn.innerHTML = SVG_CHECK;
+    await loadWorkspaceTree();
+    await openWorkspaceFile(encodeURIComponent(rel));
+  }
+}
+
+function renderAgentChat() {
+  const box = document.getElementById('wsAgentScroll');
+  if (!agentMessages.length) {
+    box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font-size:12.5px;padding:16px;line-height:1.6;">
+      <img src="/logo.svg?v=2" style="width:36px;height:36px;margin-bottom:8px;" alt="Agent" /><br/>
+      <strong style="color:var(--text);">MinhPhe Agent</strong><br/>
+      Tự động đọc cây file, tạo mới &amp; chỉnh sửa mã nguồn trong thư mục dự án.
+    </div>`;
+    return;
+  }
+  box.innerHTML = agentMessages.map(m => {
+    if (m.role === 'user') {
+      return `<div class="msg user" style="max-width:100%;"><div class="msg-bubble" style="font-size:13px;">${escapeHtml(m.content).replace(/\n/g, '<br/>')}</div></div>`;
+    }
+    const { files, cmds } = parseAgentFiles(m.content || '');
+    const cleanText = (m.content || '').replace(/```file:[^\n`]+\n[\s\S]*?```/g, '').replace(/```cmd\n[\s\S]*?```/g, '').trim();
+    const cards = files.map(f => {
+      const pEnc = encodeURIComponent(f.path);
+      const cEnc = encodeURIComponent(f.content);
+      const isHtml = /\.html?$/i.test(f.path);
+      return `<div class="agent-file-card">
+        <span>${m.applied ? '✓ ' : ''}<code>${escapeHtml(f.path)}</code></span>
+        <div style="display:flex;gap:4px;">
+          <button class="icon-btn sm bordered" onclick="applyAgentFile('${pEnc}','${cEnc}',this)" data-tip="Ghi / Mở file" data-tip-pos="left">${SVG_CHECK}</button>
+          ${isHtml ? `<button class="icon-btn sm accent-solid" onclick="openWorkspaceFile('${pEnc}').then(()=>toggleWorkspacePreview(true))" data-tip="Chạy thử" data-tip-pos="left">${SVG_PLAY}</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    const cmdCards = cmds.map(c => `<div class="agent-file-card"><code>${escapeHtml(c)}</code><button class="icon-btn sm accent-solid" onclick="runWorkspaceCommand('${encodeURIComponent(c).replace(/'/g,'%27')}'.includes('%')?decodeURIComponent('${encodeURIComponent(c)}'):'')" data-tip="Chạy lệnh" data-tip-pos="left">${SVG_PLAY}</button></div>`).join('');
+    return `<div class="msg assistant" style="max-width:100%;">
+      <div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" /><span>Agent</span></div>
+      <div class="msg-bubble" style="font-size:13px;">${renderMarkdown(cleanText || (files.length ? 'Đã xử lý tệp dự án:' : '...'))}${cards}${cmdCards}</div>
+    </div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+const agentInputEl = document.getElementById('agentInput');
+agentInputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAgentOrStop(); }
+});
+
+async function sendAgentOrStop() {
+  if (agentAbort) { agentAbort.abort(); agentAbort = null; return; }
+  const text = agentInputEl.value.trim();
+  if (!text) return;
+
+  const model = document.getElementById('agentModelSelect').value || 'coder-game-2d3d:7b';
+  agentMessages.push({ role: 'user', content: text });
+  const aiMsg = { role: 'assistant', content: '', applied: false };
+  agentMessages.push(aiMsg);
+  agentInputEl.value = '';
+  renderAgentChat();
+
+  const btn = document.getElementById('agentSendBtn');
+  btn.innerHTML = SVG_STOP;
+  btn.classList.add('stop');
+  agentAbort = new AbortController();
+
+  const fileListStr = wsItems.filter(i => i.type === 'file').map(i => i.path).slice(0, 60).join(', ') || '(trống)';
+  const openContent = wsOpenFile ? document.getElementById('wsEditor').value.slice(0, 6000) : '';
+  const sysPrompt = `Bạn là MinhPhe Agent — trợ lý lập trình tự động hoạt động trực tiếp trên Workspace cục bộ của người dùng (giống Antigravity / Cursor).
+Thư mục dự án đang mở: ${wsPath}
+Danh sách file hiện có: ${fileListStr}
+${wsOpenFile ? `File đang mở (${wsOpenFile}):\n\`\`\`\n${openContent}\n\`\`\`` : ''}
+
+QUY TẮC BẮT BUỘC KHI TẠO HOẶC SỬA FILE:
+1. Luôn xuất toàn bộ nội dung hoàn chỉnh của từng file bằng đúng cú pháp khối code có tiền tố "file:" kèm đường dẫn tương đối, ví dụ:
+\`\`\`file:index.html
+<!DOCTYPE html>
+...code đầy đủ không cắt bớt...
+\`\`\`
+2. KHÔNG BAO GIỜ viết dấu "..." hay "// thêm code ở đây" — luôn viết mã hoàn chỉnh chạy được ngay.
+3. Nếu cần chạy lệnh terminal, đặt trong khối \`\`\`cmd ... \`\`\`.
+4. Giải thích ngắn gọn bằng tiếng Việt.`;
+
+  try {
+    const payloadMsgs = [
+      { role: 'system', content: sysPrompt },
+      ...agentMessages.slice(0, -1).map(m => ({ role: m.role, content: m.content }))
+    ];
+    const resp = await fetch('/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages: payloadMsgs, stream: true }),
+      signal: agentAbort.signal
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const j = JSON.parse(line);
+          if (j.message?.content) aiMsg.content += j.message.content;
+        } catch (_) {}
+      }
+      renderAgentChat();
+    }
+
+    // Auto-apply all ```file:...``` blocks directly into the Workspace!
+    if (document.getElementById('agentAutoApply').checked) {
+      const { files } = parseAgentFiles(aiMsg.content);
+      if (files.length > 0) {
+        for (const f of files) {
+          await fetch('/api/workspace/file', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: f.path, content: f.content })
+          });
+        }
+        aiMsg.applied = true;
+        await loadWorkspaceTree();
+        await openWorkspaceFile(encodeURIComponent(files[0].path));
+        renderAgentChat();
+      }
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') aiMsg.content += `\n\nLỗi: ${err.message}`;
+    renderAgentChat();
+  } finally {
+    agentAbort = null;
+    btn.innerHTML = SVG_SEND;
+    btn.classList.remove('stop');
+    refreshStatus();
+    refreshGpu();
+  }
 }
 
 initTheme();

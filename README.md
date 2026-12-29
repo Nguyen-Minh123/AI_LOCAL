@@ -48,7 +48,8 @@ Hệ thống tập trung tối ưu cho **lập trình các dự án lớn (Web, 
 
 ## ▶️ Cách Sử Dụng
 
-* **Mở Giao Diện Web AI Studio:** Nhấp đúp `KHOI_DONG_AI_STUDIO.bat` → tự mở trình duyệt tại `http://127.0.0.1:3080`.
+* **Mở Ứng Dụng Desktop Độc Lập (Khuyên dùng — giống Antigravity):** Nhấp đúp **`MinhPhe_Studio.exe`** (có thể chuột phải → **Pin to taskbar** để ghim ra thanh tác vụ). Cửa sổ ứng dụng nền đen riêng sẽ mở ra không có thanh địa chỉ trình duyệt, hỗ trợ **Workspace Agent** đọc/tạo/sửa file dự án & chạy Terminal cục bộ; khi đóng cửa sổ App, hệ thống **tự động tắt toàn bộ AI ngầm** để giải phóng 100% RAM và card RTX 5060.
+* **Mở Bằng Trình Duyệt Thường:** Nhấp đúp `KHOI_DONG_AI_STUDIO.bat` → mở tại `http://127.0.0.1:3080`.
 * **Chat Nhanh Trong Terminal:** Nhấp đúp `CHAT_NHANH_TERMINAL.bat` hoặc các file `.bat` trong từng thư mục nhóm `01`–`04`.
-* **Tắt Hẳn AI Để Giải Phóng 100% RAM & GPU:** Nhấp đúp `TAT_TAT_CA_AI.bat`.
+* **Tắt Thủ Công Mọi Tiến Trình AI:** Nhấp đúp `TAT_TAT_CA_AI.bat`.
 * **Xem Hướng Dẫn Chi Tiết Offline:** Mở `HUONG_DAN_SU_DUNG.html` hoặc `HUONG_DAN_SU_DUNG.md`.
