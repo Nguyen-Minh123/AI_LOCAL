@@ -1,7 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
 const PORT = 3080;
 const HOST = '127.0.0.1';
@@ -165,6 +165,45 @@ async function unloadRunningOllamaModels() {
 }
 
 let sdBusy = false;
+let gpuCache = { ts: 0, data: null };
+
+function getGpuStats() {
+  return new Promise((resolve) => {
+    const now = Date.now();
+    if (gpuCache.data && now - gpuCache.ts < 2500) {
+      resolve(gpuCache.data);
+      return;
+    }
+    execFile(
+      'nvidia-smi',
+      ['--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw', '--format=csv,noheader,nounits'],
+      { timeout: 2000, windowsHide: true },
+      (err, stdout) => {
+        if (err || !stdout) {
+          resolve({ available: false });
+          return;
+        }
+        const line = stdout.trim().split('\n')[0] || '';
+        const parts = line.split(',').map(s => s.trim());
+        if (parts.length < 6) {
+          resolve({ available: false });
+          return;
+        }
+        const data = {
+          available: true,
+          name: parts[0],
+          utilPct: Number(parts[1]) || 0,
+          memUsedMB: Number(parts[2]) || 0,
+          memTotalMB: Number(parts[3]) || 8192,
+          tempC: Number(parts[4]) || 0,
+          powerW: Number(parts[5]) || 0
+        };
+        gpuCache = { ts: Date.now(), data };
+        resolve(data);
+      }
+    );
+  });
+}
 
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, `http://${HOST}:${PORT}`);
@@ -228,12 +267,33 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Live RTX 5060 GPU telemetry
+  if (req.method === 'GET' && pathname === '/api/gpu') {
+    const gpu = await getGpuStats();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(gpu));
+    return;
+  }
+
+  // Serve VS Code Continue config for 1-click copy
+  if (req.method === 'GET' && pathname === '/api/vscode-config') {
+    const cfgPath = path.join(ROOT_DIR, '05_Mo_Hinh_Doc_Codebase_Du_An_Lon', 'cau_hinh_vscode_continue.json');
+    if (fs.existsSync(cfgPath)) {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      fs.createReadStream(cfgPath).pipe(res);
+    } else {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end('{}');
+    }
+    return;
+  }
+
   // Stream chat from Ollama
   if (req.method === 'POST' && pathname === '/api/chat') {
-    let body = '';
-    req.on('data', chunk => body += chunk);
+    const chunks = [];
+    req.on('data', chunk => chunks.push(chunk));
     req.on('end', () => {
-      const payload = Buffer.from(body, 'utf8');
+      const payload = Buffer.concat(chunks);
       const proxyReq = http.request({
         hostname: OLLAMA_HOST,
         port: OLLAMA_PORT,

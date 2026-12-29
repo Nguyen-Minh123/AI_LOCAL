@@ -1,254 +1,303 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>D:\AI_Models — Trạm AI Cục Bộ 100% Offline (Web • App • Game 2D/3D)</title>
+<title>AI Studio Local — Dev Studio 100% Offline (D:\AI_Models)</title>
 <style>
-  :root {
-    --bg: #0b0f17;
-    --panel: #111827;
-    --panel-2: #1a2333;
-    --border: #263248;
-    --text: #e5e7eb;
-    --muted: #94a3b8;
-    --accent: #38bdf8;
-    --accent-2: #6366f1;
+  :root, [data-theme="dark"] {
+    --bg: #0c0d10;
+    --sidebar: #111318;
+    --surface: #16181f;
+    --surface-2: #1e212b;
+    --surface-hover: #242834;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --text: #eceef2;
+    --text-2: #c5cad6;
+    --muted: #848b9e;
+    --accent: #6366f1;
+    --accent-soft: rgba(99, 102, 241, 0.14);
+    --cyan: #22d3ee;
     --green: #22c55e;
     --amber: #f59e0b;
     --red: #ef4444;
-    --code-bg: #090d14;
+    --user-bubble: #1d2233;
+    --user-border: rgba(99, 102, 241, 0.35);
+    --code-bg: #0a0b0f;
+    --code-head: #12141c;
+    --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    /* Syntax colors (Dark Obsidian) */
+    --syn-kw: #c084fc;
+    --syn-str: #86efac;
+    --syn-num: #fbbf24;
+    --syn-com: #64748b;
+    --syn-fn: #60a5fa;
+    --syn-type: #22d3ee;
+    --syn-tag: #f472b6;
   }
+
+  [data-theme="light"] {
+    --bg: #f8f8f6;
+    --sidebar: #f0f0ec;
+    --surface: #ffffff;
+    --surface-2: #f3f3ef;
+    --surface-hover: #e7e7e1;
+    --border: rgba(0, 0, 0, 0.08);
+    --border-strong: rgba(0, 0, 0, 0.15);
+    --text: #18181b;
+    --text-2: #3f3f46;
+    --muted: #6b7280;
+    --accent: #4f46e5;
+    --accent-soft: rgba(79, 70, 229, 0.10);
+    --cyan: #0891b2;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+    --user-bubble: #eef2ff;
+    --user-border: rgba(79, 70, 229, 0.25);
+    --code-bg: #f4f5f7;
+    --code-head: #e9ebf0;
+    --shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+    /* Syntax colors (Light Crisp) */
+    --syn-kw: #7c3aed;
+    --syn-str: #15803d;
+    --syn-num: #b45309;
+    --syn-com: #6b7280;
+    --syn-fn: #2563eb;
+    --syn-type: #0e7490;
+    --syn-tag: #be185d;
+  }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
   body {
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
     background: var(--bg);
     color: var(--text);
-    height: 100vh;
     display: flex;
-    overflow: hidden;
+    transition: background 0.2s ease, color 0.2s ease;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
   }
+
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
   /* Sidebar */
   .sidebar {
-    width: 300px;
-    background: var(--panel);
+    width: 280px;
+    background: var(--sidebar);
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
+    transition: width 0.2s ease, opacity 0.2s ease;
+    overflow: hidden;
   }
+  .sidebar.collapsed { width: 0; border-right: none; opacity: 0; pointer-events: none; }
+
   .brand {
-    padding: 16px;
-    border-bottom: 1px solid var(--border);
-    background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(99,102,241,0.12));
-  }
-  .brand h1 { font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
-  .brand p { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .status-bar {
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--border);
-    font-size: 12px;
+    padding: 16px 16px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    background: rgba(0,0,0,0.2);
   }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; background: var(--green); }
+  .brand-left { display: flex; align-items: center; gap: 10px; }
+  .brand-logo {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--cyan));
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; font-size: 14px;
+    box-shadow: 0 2px 10px rgba(99,102,241,0.35);
+    flex-shrink: 0;
+  }
+  .brand-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; margin-top: 1px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
   .dot.off { background: var(--red); }
-  .nav-tabs { padding: 12px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--border); }
+
+  .nav-group { padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 3px; border-bottom: 1px solid var(--border); }
   .nav-btn {
-    background: transparent;
-    color: var(--text);
-    border: 1px solid transparent;
-    padding: 10px 12px;
-    border-radius: 8px;
-    text-align: left;
-    cursor: pointer;
-    font-size: 13.5px;
-    font-weight: 600;
-    transition: 0.15s;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    background: transparent; color: var(--text-2);
+    border: 1px solid transparent; padding: 8px 10px; border-radius: 8px;
+    text-align: left; cursor: pointer; font-size: 13px; font-weight: 500;
+    display: flex; align-items: center; gap: 9px; transition: 0.14s;
   }
-  .nav-btn:hover { background: var(--panel-2); }
+  .nav-btn svg { width: 16px; height: 16px; opacity: 0.78; flex-shrink: 0; }
+  .nav-btn:hover { background: var(--surface-2); color: var(--text); }
   .nav-btn.active {
-    background: rgba(56,189,248,0.15);
-    border-color: rgba(56,189,248,0.4);
+    background: var(--accent-soft);
     color: var(--accent);
+    font-weight: 600;
+    border-color: rgba(99, 102, 241, 0.22);
   }
-  .conv-header {
-    padding: 12px 14px 6px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+  .nav-btn.active svg { opacity: 1; }
+
+  .conv-tools { padding: 10px 12px 6px; display: flex; gap: 6px; align-items: center; }
+  .search-input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); border-radius: 7px; padding: 6px 9px; font-size: 12.5px; outline: none;
   }
-  .btn-small {
-    background: var(--panel-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    cursor: pointer;
+  .search-input:focus { border-color: var(--accent); }
+  .btn-icon {
+    background: var(--surface); color: var(--text-2); border: 1px solid var(--border);
+    height: 30px; padding: 0 9px; border-radius: 7px; cursor: pointer;
+    font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
+    transition: 0.14s; white-space: nowrap;
   }
-  .btn-small:hover { border-color: var(--accent); color: var(--accent); }
-  .conv-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 6px 12px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
+  .btn-icon:hover { background: var(--surface-hover); border-color: var(--border-strong); color: var(--text); }
+  .btn-icon svg { width: 14px; height: 14px; }
+
+  .conv-list { flex: 1; overflow-y: auto; padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 2px; }
   .conv-item {
-    padding: 9px 10px;
-    border-radius: 7px;
-    font-size: 13px;
-    cursor: pointer;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: #cbd5e1;
-    border: 1px solid transparent;
+    padding: 7px 9px; border-radius: 7px; font-size: 12.8px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    color: var(--text-2); border: 1px solid transparent; transition: 0.12s;
   }
-  .conv-item:hover { background: var(--panel-2); }
-  .conv-item.active { background: var(--panel-2); border-color: var(--border); color: #fff; }
-  .conv-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 215px; }
-  .conv-del { opacity: 0.5; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
-  .conv-del:hover { opacity: 1; color: var(--red); }
+  .conv-item:hover { background: var(--surface-2); color: var(--text); }
+  .conv-item.active { background: var(--surface); border-color: var(--border); color: var(--text); font-weight: 600; }
+  .conv-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 195px; }
+  .conv-del { opacity: 0; background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px 5px; border-radius: 4px; }
+  .conv-item:hover .conv-del { opacity: 0.8; }
+  .conv-del:hover { opacity: 1; color: var(--red); background: rgba(239,68,68,0.1); }
 
-  /* Main content */
-  .main { flex: 1; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-  .view { display: none; flex: 1; flex-direction: column; height: 100%; overflow: hidden; }
-  .view.active { display: flex; }
-
-  /* Topbar in chat */
-  .topbar {
-    padding: 12px 20px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .model-select-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 280px; }
-  select, input[type="text"], input[type="number"], textarea {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 13.5px;
-    font-family: inherit;
-    outline: none;
-  }
-  select:focus, input:focus, textarea:focus { border-color: var(--accent); }
-  #modelSelect { min-width: 340px; max-width: 520px; font-weight: 600; cursor: pointer; }
-  .model-desc { font-size: 12px; color: var(--muted); }
-
-  /* Chat messages */
-  .chat-scroll {
-    flex: 1;
-    overflow-y: auto;
-    padding: 20px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .welcome {
-    max-width: 820px;
-    margin: 24px auto;
-    text-align: center;
-  }
-  .welcome h2 { font-size: 22px; margin-bottom: 8px; color: #fff; }
-  .welcome p { color: var(--muted); font-size: 14px; margin-bottom: 20px; line-height: 1.5; }
-  .starter-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 12px;
-    text-align: left;
-  }
-  .starter-card {
-    background: var(--panel);
+  /* Live RTX 5060 Telemetry Card */
+  .gpu-card {
+    margin: 8px 10px 10px;
+    padding: 11px 12px;
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 14px;
-    cursor: pointer;
-    transition: 0.15s;
-  }
-  .starter-card:hover { border-color: var(--accent); transform: translateY(-1px); }
-  .starter-card strong { display: block; font-size: 13.5px; color: var(--accent); margin-bottom: 5px; }
-  .starter-card span { font-size: 12.5px; color: var(--muted); line-height: 1.4; display: block; }
-
-  .msg {
-    max-width: 900px;
-    width: 100%;
-    margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
-  .msg-role { font-size: 12px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .gpu-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; }
+  .gpu-name { font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
+  .gpu-temp { font-weight: 700; padding: 1px 6px; border-radius: 99px; font-size: 11px; background: rgba(34,197,94,0.14); color: var(--green); }
+  .gpu-temp.warm { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .gpu-temp.hot { background: rgba(239,68,68,0.16); color: var(--red); }
+  .vram-bar-wrap { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .vram-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--cyan));
+    border-radius: 99px; transition: width 0.5s ease;
+  }
+  .vram-bar-fill.high { background: linear-gradient(90deg, var(--amber), var(--red)); }
+  .gpu-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+  .gpu-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 2px; border-top: 1px solid var(--border); }
+
+  /* Main Area */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+
+  .topbar {
+    height: 50px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .pill-badge {
+    font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .pill-badge.accent { background: var(--accent-soft); border-color: rgba(99,102,241,0.25); color: var(--accent); }
+
+  .view { display: none; flex: 1; min-height: 0; overflow: hidden; }
+  .view.active { display: flex; }
+
+  /* Chat + Live Preview Split Container */
+  .chat-workspace { display: flex; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+  .chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; }
+
+  .chat-scroll {
+    flex: 1; overflow-y: auto; padding: 24px 20px 18px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  /* Empty Welcome State */
+  .welcome { max-width: 760px; width: 100%; margin: auto; padding: 24px 0; }
+  .welcome-head { text-align: center; margin-bottom: 26px; }
+  .welcome-head h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.4px; margin-bottom: 8px; }
+  .welcome-head p { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  .starter-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (max-width: 780px) { .starter-grid { grid-template-columns: 1fr; } }
+  .starter-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 11px; padding: 14px 15px; cursor: pointer;
+    transition: 0.15s; text-align: left;
+  }
+  .starter-card:hover { border-color: var(--accent); background: var(--surface-2); transform: translateY(-1px); }
+  .starter-tag { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 5px; display: block; }
+  .starter-card strong { display: block; font-size: 13.5px; color: var(--text); margin-bottom: 4px; }
+  .starter-card span { font-size: 12.2px; color: var(--muted); line-height: 1.45; display: block; }
+
+  /* Messages */
+  .msg { max-width: 820px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+  .msg-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .msg.user { align-items: flex-end; }
   .msg.user .msg-bubble {
-    background: linear-gradient(135deg, #1e3a5f, #1e293b);
-    border: 1px solid #2e4f7e;
-    align-self: flex-end;
-    border-radius: 12px 12px 2px 12px;
+    background: var(--user-bubble);
+    border: 1px solid var(--user-border);
+    border-radius: 14px 14px 4px 14px;
+    padding: 11px 16px;
+    max-width: 82%;
   }
   .msg.assistant .msg-bubble {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px 12px 12px 2px;
+    background: transparent;
+    padding: 2px 0;
+    width: 100%;
   }
-  .msg-bubble {
-    padding: 14px 18px;
-    font-size: 14.5px;
-    line-height: 1.65;
-    overflow-wrap: break-word;
-  }
+  .msg-bubble { font-size: 14.3px; line-height: 1.68; color: var(--text); overflow-wrap: break-word; }
   .msg-bubble p { margin-bottom: 10px; }
   .msg-bubble p:last-child { margin-bottom: 0; }
-  .msg-bubble ul, .msg-bubble ol { margin: 8px 0 10px 22px; }
+  .msg-bubble ul, .msg-bubble ol { margin: 8px 0 12px 22px; }
   .msg-bubble li { margin-bottom: 4px; }
-  .msg-bubble h1, .msg-bubble h2, .msg-bubble h3 { margin: 14px 0 8px; color: #fff; }
+  .msg-bubble h1, .msg-bubble h2, .msg-bubble h3 { margin: 16px 0 8px; font-weight: 700; letter-spacing: -0.2px; }
+  .msg-bubble h1 { font-size: 19px; }
+  .msg-bubble h2 { font-size: 16.5px; }
+  .msg-bubble h3 { font-size: 14.8px; color: var(--accent); }
   .msg-bubble code.inline {
-    background: rgba(56,189,248,0.12);
-    color: #7dd3fc;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-family: Consolas, 'Courier New', monospace;
-    font-size: 13px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--cyan); padding: 1.5px 6px; border-radius: 5px;
+    font-family: 'Cascadia Code', Consolas, 'JetBrains Mono', monospace; font-size: 12.8px;
   }
+  .attached-img { max-width: 260px; max-height: 190px; border-radius: 9px; margin-bottom: 8px; border: 1px solid var(--border); display: block; }
+
+  /* Collapsible Reasoning Box */
   .think-box {
-    background: rgba(99,102,241,0.08);
-    border: 1px dashed rgba(99,102,241,0.4);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
     border-radius: 8px;
     margin-bottom: 12px;
     padding: 8px 12px;
-    font-size: 13px;
-    color: #a5b4fc;
+    font-size: 12.8px;
   }
-  .think-box summary { cursor: pointer; font-weight: 600; user-select: none; }
-  .think-content { margin-top: 8px; white-space: pre-wrap; color: var(--muted); font-size: 12.5px; }
+  .think-box summary { cursor: pointer; font-weight: 600; color: var(--accent); user-select: none; list-style: none; display: flex; align-items: center; gap: 6px; }
+  .think-content { margin-top: 8px; white-space: pre-wrap; color: var(--muted); font-size: 12.5px; line-height: 1.55; padding-top: 8px; border-top: 1px solid var(--border); }
 
+  /* Code Blocks with Syntax Highlighting & Run Preview */
   .code-block {
     background: var(--code-bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    margin: 10px 0;
+    border-radius: 10px;
+    margin: 12px 0;
     overflow: hidden;
   }
   .code-head {
-    background: #141c2b;
-    padding: 6px 12px;
+    background: var(--code-head);
+    padding: 7px 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -256,263 +305,344 @@
     color: var(--muted);
     border-bottom: 1px solid var(--border);
   }
-  .code-actions { display: flex; gap: 6px; }
+  .code-lang { font-family: Consolas, monospace; font-weight: 700; text-transform: lowercase; color: var(--text-2); }
+  .code-actions { display: flex; gap: 6px; align-items: center; }
+  .btn-run-preview {
+    background: var(--accent); color: #fff; border: none;
+    padding: 4px 10px; border-radius: 6px; font-size: 11.8px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .btn-run-preview:hover { filter: brightness(1.1); }
   .code-block pre {
-    padding: 12px 14px;
+    padding: 14px 16px;
     overflow-x: auto;
-    font-family: Consolas, 'Courier New', monospace;
+    font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
     font-size: 13px;
-    line-height: 1.5;
-    color: #e2e8f0;
+    line-height: 1.55;
+    color: var(--text);
   }
-  .attached-img { max-width: 240px; max-height: 180px; border-radius: 8px; margin-bottom: 8px; border: 1px solid var(--border); }
+  .tok-kw { color: var(--syn-kw); font-weight: 600; }
+  .tok-str { color: var(--syn-str); }
+  .tok-num { color: var(--syn-num); }
+  .tok-com { color: var(--syn-com); font-style: italic; }
+  .tok-fn { color: var(--syn-fn); }
+  .tok-type { color: var(--syn-type); }
+  .tok-tag { color: var(--syn-tag); }
 
-  /* Input composer */
-  .composer-wrap {
-    padding: 12px 20px 16px;
-    background: var(--panel);
-    border-top: 1px solid var(--border);
+  /* Floating Cursor/Claude-style Composer */
+  .composer-outer { padding: 10px 20px 16px; background: var(--bg); }
+  .composer-card {
+    max-width: 820px; margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 10px 12px 9px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.15s;
   }
-  .composer {
-    max-width: 900px;
-    margin: 0 auto;
+  .composer-card:focus-within { border-color: var(--accent); }
+  .img-preview-bar {
+    display: none; align-items: center; gap: 10px;
+    background: var(--surface-2); padding: 7px 10px; border-radius: 9px; margin-bottom: 8px;
+    border: 1px solid var(--border);
+  }
+  .img-preview-bar img { height: 46px; border-radius: 6px; }
+  #chatInput {
+    width: 100%; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: inherit; font-size: 14px; line-height: 1.55;
+    resize: none; min-height: 44px; max-height: 190px; padding: 2px 4px;
+  }
+  .composer-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .composer-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 220px; }
+  .model-pill {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 10px; font-size: 12.5px; font-weight: 600;
+    max-width: 340px; cursor: pointer; outline: none; font-family: inherit;
+  }
+  .model-pill:focus { border-color: var(--accent); }
+  .btn-send {
+    background: var(--accent); color: #fff; border: none;
+    height: 32px; padding: 0 14px; border-radius: 8px; font-weight: 600;
+    font-size: 12.8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: 0.14s;
+  }
+  .btn-send:hover { filter: brightness(1.1); }
+  .btn-send.stop { background: var(--red); }
+  .composer-hint { max-width: 820px; margin: 6px auto 0; font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; padding: 0 4px; }
+
+  /* Live Preview Side Panel (HTML / Web / 2D Canvas Game Runner) */
+  .preview-pane {
+    width: 0;
+    border-left: 0 solid var(--border);
+    background: var(--sidebar);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    overflow: hidden;
+    transition: width 0.22s ease;
+    flex-shrink: 0;
   }
-  .img-preview-bar { display: none; align-items: center; gap: 10px; background: var(--bg); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); }
-  .img-preview-bar img { height: 52px; border-radius: 6px; }
-  .composer-row { display: flex; gap: 10px; align-items: flex-end; }
-  #chatInput {
-    flex: 1;
-    resize: none;
-    min-height: 54px;
-    max-height: 200px;
-    line-height: 1.5;
+  .preview-pane.open { width: 48%; min-width: 400px; border-left-width: 1px; }
+  .preview-head {
+    height: 44px; padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--surface);
+    flex-shrink: 0;
   }
-  .btn-primary {
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #fff;
-    border: none;
-    padding: 0 20px;
-    height: 54px;
-    border-radius: 8px;
-    font-weight: 700;
-    cursor: pointer;
-    font-size: 14px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  .preview-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+  .preview-body {
+    flex: 1; padding: 12px; display: flex; justify-content: center; align-items: stretch;
+    background: var(--bg); overflow: auto;
   }
-  .btn-primary:hover { filter: brightness(1.08); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-stop { background: var(--red); }
-  .btn-attach {
-    height: 54px;
-    padding: 0 14px;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 18px;
+  #previewFrame {
+    width: 100%; height: 100%; border: 1px solid var(--border-strong);
+    border-radius: 10px; background: #ffffff; transition: width 0.2s ease;
   }
-  .btn-attach:hover { border-color: var(--accent); }
+  #previewFrame.mobile { width: 390px; }
 
   /* Image Studio View */
-  .studio-grid {
-    display: grid;
-    grid-template-columns: 400px 1fr;
-    flex: 1;
-    overflow: hidden;
-  }
+  .studio-grid { display: grid; grid-template-columns: 380px 1fr; flex: 1; min-height: 0; width: 100%; }
   .studio-controls {
-    padding: 20px;
-    background: var(--panel);
-    border-right: 1px solid var(--border);
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    padding: 18px; background: var(--sidebar); border-right: 1px solid var(--border);
+    overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
   }
-  .field label { display: block; font-size: 12.5px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
-  .field textarea, .field input, .field select { width: 100%; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; }
+  .field textarea, .field input[type="text"], .field select {
+    width: 100%; background: var(--surface); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 8px;
+    padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none;
+  }
+  .field textarea:focus, .field input:focus, .field select:focus { border-color: var(--accent); }
   .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 5px 10px;
-    border-radius: 99px;
-    font-size: 12px;
-    cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+    padding: 5px 10px; border-radius: 99px; font-size: 11.8px; cursor: pointer; font-weight: 500;
   }
   .chip:hover { border-color: var(--accent); color: var(--accent); }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .studio-gallery {
-    padding: 20px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .gallery-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
-  }
+  .studio-gallery { padding: 20px; overflow-y: auto; flex: 1; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 14px; }
   .img-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 11px; overflow: hidden; display: flex; flex-direction: column;
   }
-  .img-card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #05070b; }
+  .img-card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #07080b; cursor: zoom-in; }
   .img-card-info { padding: 10px 12px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
 
-  /* Docs / VS Code View */
-  .docs-wrap { padding: 28px; overflow-y: auto; max-width: 960px; margin: 0 auto; line-height: 1.65; }
-  .docs-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
-  .docs-card h3 { color: var(--accent); margin-bottom: 10px; }
-  .badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 99px;
-    font-size: 11px;
-    font-weight: 600;
-    background: rgba(56,189,248,0.15);
-    color: var(--accent);
+  /* VS Code / Docs View */
+  .docs-wrap { padding: 28px; overflow-y: auto; max-width: 900px; width: 100%; margin: 0 auto; line-height: 1.65; }
+  .docs-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .docs-card h3 { font-size: 15px; color: var(--accent); margin-bottom: 10px; }
+
+  /* Lightbox Modal */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+    z-index: 999; align-items: center; justify-content: center; padding: 24px;
   }
+  .modal-bg.open { display: flex; }
+  .modal-img { max-width: 90vw; max-height: 88vh; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); }
 </style>
 </head>
 <body>
 
-<aside class="sidebar">
+<aside id="sidebar" class="sidebar">
   <div class="brand">
-    <h1>⚡ TRẠM AI CỤC BỘ OFFLINE</h1>
-    <p>Lưu trữ 100% tại D:\AI_Models • RTX 5060</p>
-  </div>
-  <div class="status-bar">
-    <div><span id="statusDot" class="dot"></span><span id="statusText">Đang kiểm tra...</span></div>
-    <button class="btn-small" onclick="freeVram()" title="Giải phóng bộ nhớ card đồ họa RTX 5060">🧹 Xả VRAM</button>
-  </div>
-
-  <div class="nav-tabs">
-    <button class="nav-btn active" onclick="switchView('chat', this)">💻 Lập Trình, Phân Tích & Đọc Ảnh</button>
-    <button class="nav-btn" onclick="switchView('image', this)">🎨 Xưởng Vẽ AI (Game / App / Web)</button>
-    <button class="nav-btn" onclick="switchView('vscode', this)">🔌 Tích Hợp VS Code & Dự Án Lớn</button>
+    <div class="brand-left">
+      <div class="brand-logo">AI</div>
+      <div>
+        <div class="brand-title">AI Dev Studio</div>
+        <div class="brand-sub"><span id="statusDot" class="dot"></span><span id="statusText">Đang kết nối...</span></div>
+      </div>
+    </div>
   </div>
 
-  <div class="conv-header">
-    <span>Lịch sử hội thoại</span>
-    <button class="btn-small" onclick="newConversation()">+ Mới</button>
+  <nav class="nav-group">
+    <button class="nav-btn active" onclick="switchView('chat', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      Lập Trình, Phân Tích & Đọc Ảnh
+    </button>
+    <button class="nav-btn" onclick="switchView('image', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      Xưởng Vẽ AI (Game / App / Web)
+    </button>
+    <button class="nav-btn" onclick="switchView('vscode', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      VS Code & Dự Án Lớn
+    </button>
+  </nav>
+
+  <div class="conv-tools">
+    <input id="convSearch" class="search-input" type="text" placeholder="Tìm hội thoại..." oninput="renderConvList()" />
+    <button class="btn-icon" onclick="newConversation()" title="Tạo cuộc trò chuyện mới">+ Mới</button>
   </div>
   <div id="convList" class="conv-list"></div>
+
+  <!-- Live RTX 5060 Hardware Monitor -->
+  <div class="gpu-card">
+    <div class="gpu-top">
+      <span class="gpu-name" id="gpuName">RTX 5060</span>
+      <span class="gpu-temp" id="gpuTemp">--°C</span>
+    </div>
+    <div class="vram-bar-wrap">
+      <div class="vram-bar-fill" id="vramFill"></div>
+    </div>
+    <div class="gpu-meta">
+      <span id="gpuVramText">VRAM: -- / 8.0 GB</span>
+      <span id="gpuUtilText">GPU: --% • --W</span>
+    </div>
+    <div class="gpu-actions">
+      <span id="loadedModelText" style="font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Chế độ chờ</span>
+      <button class="btn-icon" style="height:24px;font-size:11px;padding:0 8px;" onclick="freeVram()" title="Giải phóng VRAM trên RTX 5060">Xả VRAM</button>
+    </div>
+  </div>
 </aside>
 
 <main class="main">
-  <!-- VIEW 1: CHAT / CODING / REASONING / VISION -->
-  <section id="view-chat" class="view active">
-    <div class="topbar">
-      <div class="model-select-wrap">
-        <label for="modelSelect" style="font-size:13px;font-weight:600;color:var(--muted);">Mô hình AI:</label>
-        <select id="modelSelect" onchange="onModelChange()"></select>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <span id="speedBadge" class="badge" style="display:none;"></span>
-        <button class="btn-small" onclick="exportMarkdown()">📥 Xuất file .MD</button>
-      </div>
-      <div id="modelDesc" class="model-desc" style="width:100%;"></div>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn-icon" onclick="toggleSidebar()" title="Ẩn / Hiện thanh bên">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </button>
+      <span id="viewTitle" style="font-weight:700;font-size:13.8px;">Phòng Lập Trình & Phân Tích</span>
+      <span id="speedBadge" class="pill-badge accent" style="display:none;">⚡ -- tok/s</span>
     </div>
+    <div class="topbar-right">
+      <button id="togglePreviewBtn" class="btn-icon" onclick="togglePreviewPane()" title="Mở / Đóng khung chạy thử HTML / Game 2D">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Khung Chạy Thử
+      </button>
+      <button class="btn-icon" onclick="exportMarkdown()" title="Xuất hội thoại thành file Markdown">Xuất .MD</button>
+      <button id="themeBtn" class="btn-icon" onclick="toggleTheme()" title="Chuyển chế độ Sáng / Tối">☀️ Sáng</button>
+    </div>
+  </header>
 
-    <div id="chatScroll" class="chat-scroll"></div>
+  <!-- VIEW 1: CHAT + LIVE PREVIEW SPLIT -->
+  <section id="view-chat" class="view active">
+    <div class="chat-workspace">
+      <div class="chat-pane">
+        <div id="chatScroll" class="chat-scroll"></div>
 
-    <div class="composer-wrap">
-      <div class="composer">
-        <div id="imgPreviewBar" class="img-preview-bar">
-          <img id="imgPreviewThumb" src="" alt="preview" />
-          <div style="flex:1;font-size:12.5px;color:var(--accent);">Đã đính kèm ảnh (Hãy chọn mô hình nhóm <b>Đọc Ảnh UI/Lỗi</b> như Qwen 3.5 hoặc Gemma 4)</div>
-          <button class="btn-small" onclick="clearAttachedImage()">✕ Xóa ảnh</button>
-        </div>
-        <div class="composer-row">
-          <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
-          <button class="btn-attach" onclick="document.getElementById('fileInput').click()" title="Đính kèm ảnh chụp màn hình lỗi / thiết kế UI (hoặc dán Ctrl+V)">📎</button>
-          <textarea id="chatInput" placeholder="Nhập yêu cầu lập trình Web/App/Game 2D-3D, phân tích lỗi, hoặc dán ảnh (Ctrl+V)... (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
-          <button id="sendBtn" class="btn-primary" onclick="sendOrStop()">Gửi ➤</button>
+        <div class="composer-outer">
+          <div class="composer-card">
+            <div id="imgPreviewBar" class="img-preview-bar">
+              <img id="imgPreviewThumb" src="" alt="preview" />
+              <div style="flex:1;font-size:12px;color:var(--text-2);">Đã đính kèm ảnh • Tự chuyển sang mô hình đọc ảnh <b>Qwen 3.5 / Gemma 4</b></div>
+              <button class="btn-icon" style="height:24px;" onclick="clearAttachedImage()">✕ Xóa</button>
+            </div>
+            <textarea id="chatInput" placeholder="Hỏi lập trình Web, App, Game 2D/3D, phân tích lỗi, hoặc dán ảnh màn hình (Ctrl+V)..."></textarea>
+            <div class="composer-bar">
+              <div class="composer-left">
+                <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
+                <button class="btn-icon" onclick="document.getElementById('fileInput').click()" title="Đính kèm ảnh chụp màn hình lỗi / thiết kế UI">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                  Ảnh UI/Lỗi
+                </button>
+                <select id="modelSelect" class="model-pill" onchange="onModelChange()"></select>
+              </div>
+              <button id="sendBtn" class="btn-send" onclick="sendOrStop()">Gửi ➤</button>
+            </div>
+          </div>
+          <div class="composer-hint">
+            <span id="modelDesc">Sẵn sàng chạy 100% cục bộ trên D:\AI_Models</span>
+            <span>Enter gửi • Shift+Enter xuống dòng • Ctrl+V dán ảnh</span>
+          </div>
         </div>
       </div>
+
+      <!-- LIVE HTML / WEB / 2D CANVAS GAME PREVIEW PANEL -->
+      <aside id="previewPane" class="preview-pane">
+        <div class="preview-head">
+          <div class="preview-title">
+            <span style="color:var(--accent);">▶</span> Trình Chạy Thử Trực Tiếp (Offline Sandbox)
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-icon" style="height:26px;" onclick="setPreviewViewport('desktop')" title="Chế độ màn hình máy tính">🖥️</button>
+            <button class="btn-icon" style="height:26px;" onclick="setPreviewViewport('mobile')" title="Chế độ màn hình điện thoại (390px)">📱</button>
+            <button class="btn-icon" style="height:26px;" onclick="reloadPreview()" title="Chạy lại từ đầu">🔄</button>
+            <button class="btn-icon" style="height:26px;" onclick="downloadPreviewHtml()" title="Tải file .html về máy">💾</button>
+            <button class="btn-icon" style="height:26px;" onclick="togglePreviewPane(false)" title="Đóng">✕</button>
+          </div>
+        </div>
+        <div class="preview-body">
+          <iframe id="previewFrame" sandbox="allow-scripts allow-modals allow-pointer-lock" title="Live Preview"></iframe>
+        </div>
+      </aside>
     </div>
   </section>
 
-  <!-- VIEW 2: OFFLINE IMAGE GENERATION STUDIO -->
+  <!-- VIEW 2: OFFLINE IMAGE STUDIO -->
   <section id="view-image" class="view">
-    <div class="topbar">
-      <div>
-        <strong style="font-size:15px;">🎨 Xưởng Vẽ AI Offline — Tạo Sprite Game 2D, Texture 3D, Icon App & Web Banner</strong>
-        <div style="font-size:12px;color:var(--muted);">Chạy bằng Vulkan Tensor Cores trên RTX 5060 • Tự động xả VRAM trước khi vẽ • Lưu tại D:\AI_Models\04_Mo_Hinh_Tao_Hinh_Anh_Game_Web\Output_Images</div>
-      </div>
-    </div>
     <div class="studio-grid">
       <div class="studio-controls">
+        <div>
+          <strong style="font-size:14.5px;">Xưởng Vẽ Asset Game / Web / App</strong>
+          <p style="font-size:12px;color:var(--muted);margin-top:3px;">DreamShaper 8 • Vulkan Tensor Cores RTX 5060 • Tự động xả VRAM trước khi vẽ</p>
+        </div>
+
         <div class="field">
-          <label>Mẫu thiết kế nhanh cho Dự án:</label>
+          <label>Mẫu thiết kế nhanh:</label>
           <div class="preset-chips">
-            <button class="chip" onclick="applyImgPreset('sprite2d')">🎮 Sprite Game 2D</button>
-            <button class="chip" onclick="applyImgPreset('rpgicon')">🗡️ Icon Vật phẩm Game</button>
-            <button class="chip" onclick="applyImgPreset('texture3d')">🧱 Texture 3D Không Viền</button>
-            <button class="chip" onclick="applyImgPreset('appicon')">📱 Icon App Mobile</button>
-            <button class="chip" onclick="applyImgPreset('webhero')">🌐 Banner Website</button>
+            <button class="chip" onclick="applyImgPreset('sprite2d')">🎮 Sprite 2D</button>
+            <button class="chip" onclick="applyImgPreset('rpgicon')">🗡️ Icon RPG</button>
+            <button class="chip" onclick="applyImgPreset('texture3d')">🧱 Texture 3D Lặp</button>
+            <button class="chip" onclick="applyImgPreset('appicon')">📱 Icon App</button>
+            <button class="chip" onclick="applyImgPreset('webhero')">🌐 Banner Web</button>
           </div>
         </div>
 
         <div class="field">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <label style="margin:0;">Mô tả hình ảnh (Prompt):</label>
-            <button id="translatePromptBtn" class="btn-small" onclick="translatePromptToEnglish()" title="Dùng AI cục bộ dịch ý tưởng tiếng Việt sang câu lệnh tiếng Anh chuẩn">✨ Dịch Tiếng Việt → Prompt Anh</button>
+            <button id="translatePromptBtn" class="btn-icon" style="height:25px;font-size:11.5px;" onclick="translatePromptToEnglish()">✨ Dịch Việt → Anh</button>
           </div>
-          <textarea id="imgPrompt" rows="4" placeholder="Gõ tiếng Việt rồi bấm '✨ Dịch' ở trên, hoặc gõ tiếng Anh trực tiếp. Ví dụ: isometric fantasy potion bottle game icon, glowing blue liquid, clean dark background, high detail"></textarea>
+          <textarea id="imgPrompt" rows="4" placeholder="Gõ tiếng Việt rồi bấm '✨ Dịch Việt → Anh', hoặc nhập trực tiếp tiếng Anh..."></textarea>
         </div>
 
         <div class="field">
-          <label>Chi tiết cần tránh (Negative Prompt):</label>
+          <label>Tránh chi tiết lỗi (Negative Prompt):</label>
           <input type="text" id="imgNegPrompt" value="blurry, low quality, watermark, text, logo, deformed, ugly, bad anatomy, cropped" />
         </div>
 
         <div class="row-2">
           <div class="field">
-            <label>Kích thước (Rộng × Cao):</label>
+            <label>Kích thước:</label>
             <select id="imgSize">
-              <option value="512x512">512 × 512 (Chuẩn • Nhanh nhất)</option>
-              <option value="768x512">768 × 512 (Ngang • Banner/Cảnh Game)</option>
-              <option value="512x768">512 × 768 (Dọc • Nhân vật/Mobile)</option>
-              <option value="768x768">768 × 768 (Độ phân giải cao)</option>
+              <option value="512x512">512 × 512 (Chuẩn • ~4s)</option>
+              <option value="768x512">768 × 512 (Ngang • Banner)</option>
+              <option value="512x768">512 × 768 (Dọc • Nhân vật)</option>
+              <option value="768x768">768 × 768 (Nét cao)</option>
             </select>
           </div>
           <div class="field">
-            <label>Số bước vẽ (Steps):</label>
+            <label>Số bước (Steps):</label>
             <select id="imgSteps">
-              <option value="15">15 bước (Nhanh ~3 giây)</option>
-              <option value="22" selected>22 bước (Cân bằng đẹp)</option>
-              <option value="30">30 bước (Chi tiết sắc nét)</option>
+              <option value="15">15 bước (Nhanh)</option>
+              <option value="22" selected>22 bước (Cân bằng)</option>
+              <option value="30">30 bước (Chi tiết cao)</option>
             </select>
           </div>
         </div>
 
-        <div class="field" style="display:flex;align-items:center;gap:8px;background:var(--bg);padding:10px;border-radius:8px;border:1px solid var(--border);">
-          <input type="checkbox" id="imgSeamless" style="width:18px;height:18px;cursor:pointer;" />
-          <label for="imgSeamless" style="margin:0;cursor:pointer;">🔁 <b>Seamless Texture</b> (Lặp lại không viền cho vật liệu 3D Unity/Unreal/Godot & Tilemap 2D)</label>
-        </div>
+        <label style="display:flex;align-items:center;gap:9px;background:var(--surface);padding:10px 12px;border-radius:9px;border:1px solid var(--border);cursor:pointer;font-size:12.5px;">
+          <input type="checkbox" id="imgSeamless" style="width:16px;height:16px;cursor:pointer;" />
+          <span><b>🔁 Seamless Texture</b> — Tạo vật liệu lặp không viền cho Game 3D / Tilemap 2D</span>
+        </label>
 
-        <button id="genImgBtn" class="btn-primary" style="justify-content:center;height:48px;" onclick="generateImage()">🎨 Vẽ Hình Ảnh Ngay (Offline)</button>
-        <div id="imgStatusMsg" style="font-size:12.5px;color:var(--accent);text-align:center;"></div>
+        <button id="genImgBtn" class="btn-send" style="justify-content:center;height:40px;font-size:13.5px;" onclick="generateImage()">🎨 Vẽ Hình Ảnh Offline</button>
+        <div id="imgStatusMsg" style="font-size:12px;color:var(--accent);text-align:center;"></div>
       </div>
 
       <div class="studio-gallery">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h3>Thư viện ảnh đã tạo trên máy (`Output_Images`)</h3>
-          <button class="btn-small" onclick="loadImages()">🔄 Làm mới</button>
+          <div>
+            <strong style="font-size:15px;">Thư viện ảnh đã tạo (Output_Images)</strong>
+            <div style="font-size:12px;color:var(--muted);">Bấm vào ảnh để phóng to • Lưu vĩnh viễn tại D:\AI_Models\04_Mo_Hinh_Tao_Hinh_Anh_Game_Web\Output_Images</div>
+          </div>
+          <button class="btn-icon" onclick="loadImages()">🔄 Làm mới</button>
         </div>
         <div id="galleryGrid" class="gallery-grid"></div>
       </div>
@@ -522,51 +652,38 @@
   <!-- VIEW 3: VS CODE & BIG PROJECT INTEGRATION -->
   <section id="view-vscode" class="view">
     <div class="docs-wrap">
-      <h2 style="margin-bottom:14px;">🔌 Biến Bộ Mô Hình Thành "GitHub Copilot Offline" Cho Dự Án Lớn</h2>
+      <h2 style="font-size:20px;margin-bottom:14px;">🔌 Tích Hợp VS Code & API Cục Bộ Cho Dự Án Lớn</h2>
+
       <div class="docs-card">
-        <h3>1. Tổng quan Phân Nhóm Mô Hình Đã Cài Tại D:\AI_Models</h3>
-        <ul style="margin-left:20px;">
-          <li><b>Nhóm 1 — Lập trình Web / App / Game 2D-3D (Ưu tiên số 1):</b>
-            <ul style="margin-left:18px;margin-top:4px;">
-              <li><code class="inline">qwen2.5-coder:7b</code>: Tốc độ cực nhanh trên RTX 5060, code thực chiến mọi ngôn ngữ.</li>
-              <li><code class="inline">coder-game-2d3d:7b</code>: Đã nạp sẵn kiến thức chuẩn kiến trúc Unity C#, Godot 4, Unreal C++, Three.js, HLSL/GLSL Shader (bộ nhớ ngữ cảnh 16K).</li>
-              <li><code class="inline">coder-web-app:7b</code>: Đã nạp sẵn kiến trúc Full-Stack React/Next.js, Node.js, Flutter, SQL (bộ nhớ ngữ cảnh 16K).</li>
-              <li><code class="inline">qwen2.5-coder:14b</code>: Kiến trúc sư 14 tỷ tham số cho bài toán khó, thiết kế hệ thống nhiều file.</li>
-              <li><code class="inline">qwen2.5-coder:1.5b</code>: Siêu nhẹ, dùng riêng cho gợi ý code tức thì khi đang gõ phím (Tab-Autocomplete).</li>
-            </ul>
-          </li>
-          <li style="margin-top:8px;"><b>Nhóm 2 — Phân tích, Suy luận & Toán Game 3D:</b> <code class="inline">deepseek-r1:8b</code> (tự suy nghĩ logic từng bước, bắt bug ngầm, tính toán vector/vật lý 3D).</li>
-          <li style="margin-top:8px;"><b>Nhóm 3 — Đọc Ảnh Giao Diện UI / Ảnh Lỗi & Đa Năng:</b> <code class="inline">qwen3.5:4b</code> và <code class="inline">gemma4:e4b</code> (gửi ảnh màn hình lỗi hoặc bản thiết kế giao diện để xuất ra code).</li>
-          <li style="margin-top:8px;"><b>Nhóm 4 — Tạo Hình Ảnh Game / App / Web:</b> <code class="inline">DreamShaper 8</code> chạy qua <code class="inline">stable-diffusion.cpp Vulkan</code> ngay ở tab <b>Xưởng Vẽ AI</b>.</li>
-          <li style="margin-top:8px;"><b>Nhóm 5 — Đọc Hiểu Toàn Bộ Thư Mục Dự Án Lớn (RAG):</b> <code class="inline">nomic-embed-text</code> lập chỉ mục hàng trăm file code trong project.</li>
-        </ul>
+        <h3>1. Gắn Vào VS Code Làm "GitHub Copilot Offline" (Tiện ích Continue)</h3>
+        <p style="font-size:13.5px;color:var(--text-2);margin-bottom:10px;">Cài tiện ích miễn phí <b>Continue</b> trong VS Code, mở <code class="inline">config.json</code> và dán cấu hình sẵn dưới đây để dùng tự động điền code (<code class="inline">qwen2.5-coder:1.5b</code>) + đọc toàn bộ dự án (<code class="inline">@codebase</code> bằng <code class="inline">nomic-embed-text</code>):</p>
+        <div class="code-block">
+          <div class="code-head">
+            <span class="code-lang">json • cau_hinh_vscode_continue.json</span>
+            <button class="btn-icon" style="height:24px;" onclick="copyVsCodeConfig(this)">📋 Sao chép cấu hình</button>
+          </div>
+          <pre><code id="vscodeCfgCode">Đang tải cấu hình...</code></pre>
+        </div>
       </div>
 
       <div class="docs-card">
-        <h3>2. Gắn vào VS Code (Tự đọc cả thư mục dự án Web / App / Game)</h3>
-        <p>Khi làm dự án lớn có hàng chục đến hàng trăm file, bạn có thể gắn trực tiếp trạm AI ở ổ D này vào <b>VS Code</b> qua tiện ích miễn phí <b>Continue</b> hoặc <b>Cline / Roo Code</b>:</p>
-        <ol style="margin-left:20px;margin-top:8px;">
-          <li>Luôn bật <code class="inline">D:\AI_Models\KHOI_DONG_AI_STUDIO.bat</code> trước khi code.</li>
-          <li>Trong VS Code, cài extension <b>Continue</b> (chỉ cần mạng lúc cài extension lần đầu).</li>
-          <li>Mở cấu hình <code class="inline">config.json</code> của Continue và dán nội dung từ file đã tạo sẵn tại:<br/>
-            <code class="inline">D:\AI_Models\05_Mo_Hinh_Doc_Codebase_Du_An_Lon\cau_hinh_vscode_continue.json</code></li>
-          <li>Từ đó, bạn gõ <code class="inline">@codebase</code> trong VS Code để AI đọc toàn bộ dự án trên máy mà không cần Wi-Fi!</li>
-        </ol>
-      </div>
-
-      <div class="docs-card">
-        <h3>3. Gọi API Cục Bộ Trực Tiếp Trong Game / App / Web Của Bạn</h3>
-        <p>Bạn có thể lập trình cho nhân vật NPC trong Game 2D/3D tự nói chuyện thông minh hoặc tích hợp AI vào App của mình qua cổng chuẩn OpenAI hoàn toàn miễn phí:</p>
-        <div class="code-block" style="margin-top:8px;">
-          <div class="code-head"><span>Endpoint OpenAI-Compatible Cục Bộ</span></div>
+        <h3>2. Gọi API Chuẩn OpenAI Ngay Trong Game / App / Web Của Bạn</h3>
+        <p style="font-size:13.5px;color:var(--text-2);margin-bottom:8px;">Tích hợp hội thoại NPC cho Game Unity/Godot hoặc trợ lý AI cho ứng dụng mà không tốn phí API:</p>
+        <div class="code-block">
+          <div class="code-head"><span class="code-lang">endpoint</span></div>
           <pre>Base URL : http://127.0.0.1:11434/v1
-API Key  : ollama (điền chuỗi bất kỳ, không tốn phí)
-Model    : qwen2.5-coder:7b  (hoặc gemma4:e4b / deepseek-r1:8b)</pre>
+API Key  : ollama
+Models   : coder-game-2d3d:7b | coder-web-app:7b | qwen2.5-coder:14b | deepseek-r1:8b | gemma4:e4b</pre>
         </div>
       </div>
     </div>
   </section>
 </main>
+
+<!-- Image Zoom Modal -->
+<div id="imgModal" class="modal-bg" onclick="this.classList.remove('open')">
+  <img id="modalImg" class="modal-img" src="" alt="zoom" />
+</div>
 
 <script>
 let catalog = [];
@@ -576,62 +693,152 @@ let currentConvId = null;
 let abortCtrl = null;
 let attachedImageBase64 = null;
 let attachedImageDataUrl = null;
+let lastPreviewHtml = '';
+let vsCodeRawJson = '';
 
 const STARTERS = [
   {
-    title: '🎮 Kiến trúc Game 3D / 2D (Unity / Godot)',
+    tag: 'Chạy thử trực tiếp • Game 2D',
+    title: '🎮 Tạo Mini-Game 2D HTML5 Canvas chơi ngay',
     model: 'coder-game-2d3d:7b',
-    prompt: 'Hãy thiết kế kiến trúc thư mục chuẩn và viết hệ thống điều khiển nhân vật (State Machine: Idle, Move, Jump, Attack) kèm hệ thống máu/sát thương sạch, tối ưu FPS cho dự án Game 3D trên Unity (C#).'
+    prompt: 'Hãy viết một mini-game 2D bắn tàu không gian (Space Shooter) hoàn chỉnh trong DUY NHẤT 1 file HTML (gồm HTML, CSS, JavaScript Canvas), có điều khiển bằng bàn phím mũi tên/WASD, điểm số, hiệu ứng hạt nổ và nút chơi lại để tôi bấm Chạy thử ngay.'
   },
   {
-    title: '🌐 Khởi tạo Dự án Web Full-Stack Lớn',
+    tag: 'Game 3D • Unity / Godot',
+    title: '⚔️ Kiến trúc Nhân vật & State Machine 3D',
+    model: 'coder-game-2d3d:7b',
+    prompt: 'Thiết kế kiến trúc thư mục chuẩn và viết hệ thống State Machine (Idle, Move, Jump, Attack) tối ưu FPS cho nhân vật Game 3D trên Unity (C#), tránh cấp phát rác GC trong Update().'
+  },
+  {
+    tag: 'Full-Stack Web & App',
+    title: '🌐 Tạo giao diện Dashboard Web hiện đại',
     model: 'coder-web-app:7b',
-    prompt: 'Hãy thiết kế kiến trúc dự án Web Full-Stack quy mô lớn (Frontend + Backend API + Database Schema + Xác thực JWT) và viết code mẫu hoàn chỉnh cho phần khung sườn cốt lõi.'
+    prompt: 'Hãy thiết kế một trang Landing Page + Dashboard quản lý dự án hiện đại, đẹp mắt trong 1 file HTML hoàn chỉnh (tự viết CSS & JS thuần không dùng CDN) để tôi bấm Chạy thử xem ngay giao diện.'
   },
   {
-    title: '📱 Thiết kế Mobile App Đa nền tảng',
-    model: 'coder-web-app:7b',
-    prompt: 'Hãy thiết kế cấu trúc Clean Architecture cho một ứng dụng Mobile (Flutter) có lưu trữ dữ liệu offline SQLite, quản lý state rõ ràng và viết code màn hình chính hoàn chỉnh.'
-  },
-  {
-    title: '🧠 Phân tích Thuật toán & Vật lý Game',
+    tag: 'Phân tích sâu • DeepSeek-R1',
+    title: '🧠 Giải thuật tìm đường A* & Toán 3D',
     model: 'deepseek-r1:8b',
-    prompt: 'Phân tích chi tiết và cài đặt thuật toán tìm đường A* (A-Star Pathfinding) tối ưu bộ nhớ cho bản đồ lưới 500x500 trong game chiến thuật thời gian thực, kèm giải thích từng bước.'
+    prompt: 'Phân tích chi tiết từng bước và cài đặt thuật toán tìm đường A* (A-Star Pathfinding) tối ưu cho bản đồ lưới 500×500 trong game chiến thuật thời gian thực.'
   }
 ];
+
+/* Theme & Sidebar Persistence */
+function initTheme() {
+  const saved = localStorage.getItem('ai_studio_theme') || 'dark';
+  applyTheme(saved);
+}
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('ai_studio_theme', theme);
+  document.getElementById('themeBtn').textContent = theme === 'dark' ? '☀️ Sáng' : '🌙 Tối';
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+}
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+}
+
+/* Single-pass Offline Syntax Highlighter (Zero Dependencies) */
+const KW_SET = new Set([
+  'function','const','let','var','return','if','else','for','while','do','switch','case','break','continue',
+  'class','extends','implements','interface','type','enum','struct','namespace','using','import','export',
+  'from','default','async','await','try','catch','finally','throw','new','this','super','static','public',
+  'private','protected','readonly','override','virtual','abstract','void','null','undefined','true','false',
+  'def','elif','pass','None','True','False','lambda','yield','with','as','in','is','not','and','or','func',
+  'extends','signal','onready','@export','SELECT','FROM','WHERE','INSERT','INTO','UPDATE','DELETE','CREATE',
+  'TABLE','JOIN','LEFT','INNER','ON','GROUP','ORDER','BY','LIMIT','VALUES','SET','PRIMARY','KEY','AUTO_INCREMENT'
+]);
+const TYPE_SET = new Set([
+  'int','float','double','bool','boolean','string','String','char','byte','long','short','uint','size_t',
+  'Vector2','Vector3','Vector4','Quaternion','Transform','GameObject','MonoBehaviour','Rigidbody','Collider',
+  'Canvas','Node2D','Node3D','CharacterBody2D','CharacterBody3D','Widget','BuildContext','State','Future',
+  'Promise','Array','Map','Set','Object','List','Dictionary','vec2','vec3','vec4','mat4','sampler2D'
+]);
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function highlightCode(code, lang) {
+  const l = (lang || '').toLowerCase();
+  const isHtml = l === 'html' || l === 'htm' || l === 'xml' || l === 'svg';
+  const tokenRegex = isHtml
+    ? /(<!--[\s\S]*?-->|<\/?[a-zA-Z][a-zA-Z0-9:-]*|\/>|>|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g
+    : /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?f?\b|\b[A-Za-z_@][A-Za-z0-9_]*\b(?=\s*\()|\b[A-Za-z_@][A-Za-z0-9_]*\b)/g;
+
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = tokenRegex.exec(code)) !== null) {
+    if (m.index > last) out += escapeHtml(code.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (isHtml) {
+      if (tok.startsWith('<!--')) out += `<span class="tok-com">${esc}</span>`;
+      else if (tok.startsWith('<') || tok === '>' || tok === '/>') out += `<span class="tok-tag">${esc}</span>`;
+      else if (tok.startsWith('"') || tok.startsWith("'")) out += `<span class="tok-str">${esc}</span>`;
+      else out += esc;
+    } else {
+      if (tok.startsWith('//') || tok.startsWith('/*') || (tok.startsWith('#') && !['c','cpp','csharp','cs'].includes(l))) {
+        out += `<span class="tok-com">${esc}</span>`;
+      } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) {
+        out += `<span class="tok-str">${esc}</span>`;
+      } else if (/^(0x|\d)/.test(tok)) {
+        out += `<span class="tok-num">${esc}</span>`;
+      } else if (KW_SET.has(tok) || KW_SET.has(tok.toUpperCase())) {
+        out += `<span class="tok-kw">${esc}</span>`;
+      } else if (TYPE_SET.has(tok)) {
+        out += `<span class="tok-type">${esc}</span>`;
+      } else if (code[tokenRegex.lastIndex] === '(' || /^\s*\(/.test(code.slice(tokenRegex.lastIndex, tokenRegex.lastIndex + 4))) {
+        out += `<span class="tok-fn">${esc}</span>`;
+      } else {
+        out += esc;
+      }
+    }
+    last = tokenRegex.lastIndex;
+  }
+  if (last < code.length) out += escapeHtml(code.slice(last));
+  return out;
+}
+
+function isPreviewable(lang, code) {
+  const l = (lang || '').toLowerCase();
+  if (['html', 'htm', 'svg'].includes(l)) return true;
+  if (/<!doctype\s+html|<html[\s>]|<svg[\s>]/i.test(code)) return true;
+  return false;
+}
+
 function renderMarkdown(text) {
   if (!text) return '';
   const blocks = [];
-  // Extract fenced code blocks
   let processed = text.replace(/```([a-zA-Z0-9_+#.-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
     const idx = blocks.length;
     const cleanLang = lang || 'code';
     const encoded = encodeURIComponent(code);
+    const canRun = isPreviewable(cleanLang, code);
+    const runBtn = canRun
+      ? `<button class="btn-run-preview" onclick="openPreview('${encoded}')">▶ Chạy thử</button>`
+      : '';
     blocks.push(
       `<div class="code-block">
         <div class="code-head">
-          <span>${escapeHtml(cleanLang)}</span>
+          <span class="code-lang">${escapeHtml(cleanLang)}</span>
           <div class="code-actions">
-            <button class="btn-small" onclick="copyCode('${encoded}', this)">📋 Sao chép</button>
-            <button class="btn-small" onclick="downloadCode('${encoded}', '${escapeHtml(cleanLang)}')">💾 Tải file</button>
+            ${runBtn}
+            <button class="btn-icon" style="height:24px;font-size:11.5px;" onclick="copyCode('${encoded}', this)">Sao chép</button>
+            <button class="btn-icon" style="height:24px;font-size:11.5px;" onclick="downloadCode('${encoded}', '${escapeHtml(cleanLang)}')">Tải file</button>
           </div>
         </div>
-        <pre><code>${escapeHtml(code)}</code></pre>
+        <pre><code>${highlightCode(code, cleanLang)}</code></pre>
       </div>`
     );
     return `\x00CODEBLOCK_${idx}\x00`;
   });
 
-  // Escape remaining HTML
-  processed = escapeHtml(processed);
-
-  // Headings, bold, inline code, lists
-  processed = processed
+  processed = escapeHtml(processed)
     .replace(/^### (.*)$/gm, '<h3>$1</h3>')
     .replace(/^## (.*)$/gm, '<h2>$1</h2>')
     .replace(/^# (.*)$/gm, '<h1>$1</h1>')
@@ -647,40 +854,97 @@ function renderMarkdown(text) {
       html += '<li>' + line.replace(/^\s*[-*]\s+/, '') + '</li>';
     } else {
       if (inList) { html += '</ul>'; inList = false; }
-      if (line.trim() === '') html += '';
-      else if (/^<h[1-3]>/.test(line) || /^\x00CODEBLOCK_\d+\x00$/.test(line.trim())) html += line;
+      if (line.trim() === '') continue;
+      if (/^<h[1-3]>/.test(line) || /^\x00CODEBLOCK_\d+\x00$/.test(line.trim())) html += line;
       else html += `<p>${line}</p>`;
     }
   }
   if (inList) html += '</ul>';
+  return html.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_, idx) => blocks[Number(idx)]);
+}
 
-  html = html.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_, idx) => blocks[Number(idx)]);
-  return html;
+/* Live Preview Sandbox Controls */
+function openPreview(encodedHtml) {
+  lastPreviewHtml = decodeURIComponent(encodedHtml);
+  const pane = document.getElementById('previewPane');
+  pane.classList.add('open');
+  document.getElementById('previewFrame').srcdoc = lastPreviewHtml;
+}
+function togglePreviewPane(forceState) {
+  const pane = document.getElementById('previewPane');
+  if (typeof forceState === 'boolean') pane.classList.toggle('open', forceState);
+  else pane.classList.toggle('open');
+  if (pane.classList.contains('open') && !lastPreviewHtml) {
+    document.getElementById('previewFrame').srcdoc = `<!DOCTYPE html><html><body style="font-family:Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#0f172a;color:#94a3b8;text-align:center;padding:24px;"><div><h3 style="color:#fff;margin-bottom:8px;">Khung Chạy Thử Trực Tiếp (HTML / Web / Game 2D)</h3><p>Hãy yêu cầu AI viết một trang Web hoặc Mini-Game HTML5 Canvas, sau đó bấm nút <b>▶ Chạy thử</b> ở góc trên khung code!</p></div></body></html>`;
+  }
+}
+function setPreviewViewport(mode) {
+  document.getElementById('previewFrame').classList.toggle('mobile', mode === 'mobile');
+}
+function reloadPreview() {
+  if (lastPreviewHtml) document.getElementById('previewFrame').srcdoc = lastPreviewHtml;
+}
+function downloadPreviewHtml() {
+  if (!lastPreviewHtml) return;
+  const blob = new Blob([lastPreviewHtml], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'ai_preview.html';
+  a.click();
 }
 
 function copyCode(encoded, btn) {
   navigator.clipboard.writeText(decodeURIComponent(encoded));
   const old = btn.textContent;
-  btn.textContent = '✅ Đã chép!';
-  setTimeout(() => btn.textContent = old, 1500);
+  btn.textContent = '✓ Đã chép';
+  setTimeout(() => btn.textContent = old, 1400);
 }
-
 function downloadCode(encoded, lang) {
-  const extMap = { javascript:'js', js:'js', typescript:'ts', ts:'ts', python:'py', py:'py', csharp:'cs', cs:'cs', cpp:'cpp', c:'c', html:'html', css:'css', gdscript:'gd', json:'json', sql:'sql', dart:'dart', shader:'shader', hlsl:'hlsl', glsl:'glsl' };
+  const extMap = { javascript:'js', js:'js', typescript:'ts', ts:'ts', python:'py', py:'py', csharp:'cs', cs:'cs', cpp:'cpp', c:'c', html:'html', css:'css', gdscript:'gd', json:'json', sql:'sql', dart:'dart', shader:'shader', hlsl:'hlsl', glsl:'glsl', svg:'svg' };
   const ext = extMap[(lang || '').toLowerCase()] || 'txt';
   const blob = new Blob([decodeURIComponent(encoded)], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `code_snippet.${ext}`;
+  a.download = `ai_code.${ext}`;
   a.click();
 }
 
+/* Navigation */
 function switchView(name, btn) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + name).classList.add('active');
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
+  const titles = {
+    chat: 'Phòng Lập Trình & Phân Tích',
+    image: 'Xưởng Vẽ AI Offline (DreamShaper 8)',
+    vscode: 'Tích Hợp VS Code & API Cục Bộ'
+  };
+  document.getElementById('viewTitle').textContent = titles[name] || 'AI Studio';
+  document.getElementById('togglePreviewBtn').style.display = name === 'chat' ? 'inline-flex' : 'none';
   if (name === 'image') loadImages();
+  if (name === 'vscode') loadVsCodeConfig();
+}
+
+/* Live RTX 5060 Telemetry Polling */
+async function refreshGpu() {
+  try {
+    const r = await fetch('/api/gpu');
+    const g = await r.json();
+    if (!g.available) return;
+    document.getElementById('gpuName').textContent = g.name.replace('NVIDIA GeForce ', '');
+    const tempEl = document.getElementById('gpuTemp');
+    tempEl.textContent = `${g.tempC}°C`;
+    tempEl.className = 'gpu-temp' + (g.tempC >= 82 ? ' hot' : g.tempC >= 70 ? ' warm' : '');
+    const usedGB = (g.memUsedMB / 1024).toFixed(1);
+    const totalGB = (g.memTotalMB / 1024).toFixed(1);
+    const pct = Math.min(100, Math.round((g.memUsedMB / g.memTotalMB) * 100));
+    const fill = document.getElementById('vramFill');
+    fill.style.width = `${pct}%`;
+    fill.className = 'vram-bar-fill' + (pct >= 82 ? ' high' : '');
+    document.getElementById('gpuVramText').textContent = `VRAM: ${usedGB} / ${totalGB} GB (${pct}%)`;
+    document.getElementById('gpuUtilText').textContent = `GPU: ${g.utilPct}% • ${Math.round(g.powerW)}W`;
+  } catch (_) {}
 }
 
 async function refreshStatus() {
@@ -691,13 +955,16 @@ async function refreshStatus() {
     const txt = document.getElementById('statusText');
     if (data.ollamaOnline) {
       dot.classList.remove('off');
-      const vramCount = (data.running || []).length;
-      txt.textContent = vramCount > 0
-        ? `Offline Sẵn sàng (${vramCount} model trên GPU)`
-        : `Offline Sẵn sàng (${data.installed.length} model)`;
+      txt.textContent = `Offline • ${data.installed.length} model`;
     } else {
       dot.classList.add('off');
-      txt.textContent = 'Chưa bật Ollama';
+      txt.textContent = 'Đang bật Ollama...';
+    }
+    const loadedEl = document.getElementById('loadedModelText');
+    if (data.running && data.running.length > 0) {
+      loadedEl.textContent = 'Đang nạp: ' + data.running.map(m => m.name).join(', ');
+    } else {
+      loadedEl.textContent = 'VRAM đang trống';
     }
     catalog = data.catalog || [];
     installedModels = data.installed || [];
@@ -709,9 +976,9 @@ function populateModelSelect() {
   const sel = document.getElementById('modelSelect');
   const prev = sel.value;
   const groups = {
-    coding: '💻 1. CHUYÊN LẬP TRÌNH (Web • App • Game 2D/3D)',
-    reasoning: '🧠 2. PHÂN TÍCH, SUY LUẬN & THUẬT TOÁN',
-    vision: '👁️ 3. ĐỌC HÌNH ẢNH UI/LỖI & TRỢ LÝ ĐA NĂNG',
+    coding: '💻 1. LẬP TRÌNH (Web • App • Game 2D/3D)',
+    reasoning: '🧠 2. PHÂN TÍCH & SUY LUẬN SÂU',
+    vision: '👁️ 3. ĐỌC ẢNH UI/LỖI & ĐA NĂNG',
     rag: '⚡ 4. GỢI Ý CODE NHANH'
   };
   const installedSet = new Set(installedModels.map(m => m.name));
@@ -722,16 +989,8 @@ function populateModelSelect() {
     html += `<optgroup label="${label}">`;
     for (const item of items) {
       const ok = installedSet.has(item.id) || installedSet.has(item.id + ':latest');
-      html += `<option value="${item.id}">${ok ? '✅' : '⏳'} ${item.name}</option>`;
+      html += `<option value="${item.id}">${ok ? '●' : '○'} ${item.name}</option>`;
     }
-    html += `</optgroup>`;
-  }
-  // Include any extra installed models not in catalog
-  const catalogIds = new Set(catalog.map(c => c.id));
-  const extras = installedModels.filter(m => !catalogIds.has(m.name) && !m.name.startsWith('nomic-embed'));
-  if (extras.length) {
-    html += `<optgroup label="📦 Mô hình khác trên D:\\AI_Models">`;
-    for (const ex of extras) html += `<option value="${ex.name}">✅ ${ex.name} (${ex.sizeGB} GB)</option>`;
     html += `</optgroup>`;
   }
   sel.innerHTML = html;
@@ -742,15 +1001,15 @@ function populateModelSelect() {
 function onModelChange() {
   const val = document.getElementById('modelSelect').value;
   const item = catalog.find(c => c.id === val);
-  document.getElementById('modelDesc').textContent = item ? `📌 ${item.badge} — ${item.desc}` : '';
+  document.getElementById('modelDesc').textContent = item ? `${item.badge} — ${item.desc}` : 'Sẵn sàng Offline';
 }
 
 async function freeVram() {
   await fetch('/api/unload', { method: 'POST' });
-  await refreshStatus();
-  alert('Đã giải phóng VRAM trên RTX 5060 thành công!');
+  await Promise.all([refreshStatus(), refreshGpu()]);
 }
 
+/* Conversations */
 async function loadConversations() {
   try {
     const r = await fetch('/api/conversations');
@@ -764,7 +1023,6 @@ async function loadConversations() {
     renderChat();
   }
 }
-
 async function saveConversations() {
   try {
     await fetch('/api/conversations', {
@@ -774,7 +1032,6 @@ async function saveConversations() {
     });
   } catch (_) {}
 }
-
 function newConversation() {
   const id = 'conv_' + Date.now();
   conversations.unshift({ id, title: 'Dự án mới', messages: [] });
@@ -783,13 +1040,11 @@ function newConversation() {
   renderChat();
   saveConversations();
 }
-
 function selectConv(id) {
   currentConvId = id;
   renderConvList();
   renderChat();
 }
-
 function deleteConv(id, ev) {
   ev.stopPropagation();
   conversations = conversations.filter(c => c.id !== id);
@@ -801,20 +1056,17 @@ function deleteConv(id, ev) {
     saveConversations();
   }
 }
-
 function renderConvList() {
-  const el = document.getElementById('convList');
-  el.innerHTML = conversations.map(c => `
+  const q = (document.getElementById('convSearch').value || '').toLowerCase();
+  const filtered = conversations.filter(c => c.title.toLowerCase().includes(q));
+  document.getElementById('convList').innerHTML = filtered.map(c => `
     <div class="conv-item ${c.id === currentConvId ? 'active' : ''}" onclick="selectConv('${c.id}')">
-      <span class="conv-title">💬 ${escapeHtml(c.title)}</span>
+      <span class="conv-title">${escapeHtml(c.title)}</span>
       <button class="conv-del" onclick="deleteConv('${c.id}', event)" title="Xóa">✕</button>
     </div>
   `).join('');
 }
-
-function getCurrentConv() {
-  return conversations.find(c => c.id === currentConvId);
-}
+function getCurrentConv() { return conversations.find(c => c.id === currentConvId); }
 
 function useStarter(idx) {
   const s = STARTERS[idx];
@@ -823,8 +1075,10 @@ function useStarter(idx) {
     sel.value = s.model;
     onModelChange();
   }
-  document.getElementById('chatInput').value = s.prompt;
-  document.getElementById('chatInput').focus();
+  const input = document.getElementById('chatInput');
+  input.value = s.prompt;
+  autoResizeInput();
+  input.focus();
 }
 
 function renderChat() {
@@ -833,13 +1087,16 @@ function renderChat() {
   if (!conv || !conv.messages.length) {
     box.innerHTML = `
       <div class="welcome">
-        <h2>🚀 Trạm AI Cá Nhân Chạy Thẳng Trên D:\\AI_Models</h2>
-        <p>100% Offline • Không cần Wi-Fi • Tối ưu hóa riêng cho <b>Intel i5-14600K + RTX 5060 (8GB VRAM) + 32GB RAM</b>.<br/>Chọn mô hình chuyên môn ở thanh trên cùng hoặc thử ngay một mẫu dự án bên dưới:</p>
+        <div class="welcome-head">
+          <h2>Trạm AI Lập Trình Cục Bộ</h2>
+          <p>Chạy 100% Offline tại <b>D:\\AI_Models</b> trên <b>Intel i5-14600K & RTX 5060</b>.<br/>Chọn chuyên gia lập trình bên dưới hoặc bấm thử một gợi ý để trải nghiệm khung chạy thử trực tiếp:</p>
+        </div>
         <div class="starter-grid">
           ${STARTERS.map((s, i) => `
             <div class="starter-card" onclick="useStarter(${i})">
+              <span class="starter-tag">${s.tag}</span>
               <strong>${s.title}</strong>
-              <span>${escapeHtml(s.prompt.slice(0, 125))}...</span>
+              <span>${escapeHtml(s.prompt.slice(0, 118))}...</span>
             </div>
           `).join('')}
         </div>
@@ -851,8 +1108,6 @@ function renderChat() {
     const isUser = m.role === 'user';
     let thinkHtml = '';
     let mainContent = m.content || '';
-
-    // Parse explicit thinking field OR <think>...</think>
     let thinkingText = m.thinking || '';
     const thinkMatch = mainContent.match(/<think>([\s\S]*?)(?:<\/think>|$)/);
     if (thinkMatch && mainContent.includes('<think>')) {
@@ -860,29 +1115,28 @@ function renderChat() {
       mainContent = mainContent.replace(/<think>[\s\S]*?(?:<\/think>|$)/, '').trim();
     }
     if (thinkingText) {
-      thinkHtml = `<details class="think-box"><summary>💭 Quá trình AI suy luận & phân tích logic</summary><div class="think-content">${escapeHtml(thinkingText)}</div></details>`;
+      thinkHtml = `<details class="think-box"><summary>💭 Quá trình AI suy luận từng bước</summary><div class="think-content">${escapeHtml(thinkingText)}</div></details>`;
     }
     const imgHtml = m.imagePreview ? `<img class="attached-img" src="${m.imagePreview}" alt="attached" />` : '';
 
     return `
       <div class="msg ${isUser ? 'user' : 'assistant'}" id="msg-${idx}">
-        <div class="msg-role">${isUser ? '👤 Bạn' : '🤖 ' + escapeHtml(m.model || 'AI Offline')}</div>
+        <div class="msg-head">${isUser ? 'Bạn' : escapeHtml(m.model || 'AI Offline')}</div>
         <div class="msg-bubble">
           ${imgHtml}
           ${thinkHtml}
           <div>${isUser ? `<p>${escapeHtml(mainContent).replace(/\n/g, '<br/>')}</p>` : renderMarkdown(mainContent)}</div>
         </div>
-      </div>
-    `;
+      </div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
 
+/* Image Attachment & Paste */
 function handleFileSelect(ev) {
   const file = ev.target.files[0];
   if (file) loadImageFile(file);
 }
-
 function loadImageFile(file) {
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -890,56 +1144,48 @@ function loadImageFile(file) {
     attachedImageBase64 = attachedImageDataUrl.split(',')[1];
     document.getElementById('imgPreviewThumb').src = attachedImageDataUrl;
     document.getElementById('imgPreviewBar').style.display = 'flex';
-    // Auto-switch to vision model if currently on non-vision model
     const sel = document.getElementById('modelSelect');
-    if (!['qwen3.5:4b', 'gemma4:e4b'].includes(sel.value)) {
-      if ([...sel.options].some(o => o.value === 'qwen3.5:4b')) {
-        sel.value = 'qwen3.5:4b';
-        onModelChange();
-      }
+    if (!['qwen3.5:4b', 'gemma4:e4b'].includes(sel.value) && [...sel.options].some(o => o.value === 'qwen3.5:4b')) {
+      sel.value = 'qwen3.5:4b';
+      onModelChange();
     }
   };
   reader.readAsDataURL(file);
 }
-
 function clearAttachedImage() {
   attachedImageBase64 = null;
   attachedImageDataUrl = null;
   document.getElementById('fileInput').value = '';
   document.getElementById('imgPreviewBar').style.display = 'none';
 }
-
 document.addEventListener('paste', (e) => {
   const items = e.clipboardData?.items || [];
   for (const item of items) {
-    if (item.type.startsWith('image/')) {
-      loadImageFile(item.getAsFile());
-      break;
-    }
+    if (item.type.startsWith('image/')) { loadImageFile(item.getAsFile()); break; }
   }
 });
 
-document.getElementById('chatInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    sendOrStop();
-  }
+/* Auto-resize textarea */
+const chatInputEl = document.getElementById('chatInput');
+function autoResizeInput() {
+  chatInputEl.style.height = 'auto';
+  chatInputEl.style.height = Math.min(190, Math.max(44, chatInputEl.scrollHeight)) + 'px';
+}
+chatInputEl.addEventListener('input', autoResizeInput);
+chatInputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendOrStop(); }
 });
 
+/* Chat Streaming */
 async function sendOrStop() {
-  if (abortCtrl) {
-    abortCtrl.abort();
-    abortCtrl = null;
-    return;
-  }
-  const input = document.getElementById('chatInput');
-  const text = input.value.trim();
+  if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; return; }
+  const text = chatInputEl.value.trim();
   if (!text && !attachedImageBase64) return;
 
   const model = document.getElementById('modelSelect').value;
   const conv = getCurrentConv();
   if (conv.messages.length === 0 && text) {
-    conv.title = text.slice(0, 38);
+    conv.title = text.slice(0, 42);
     renderConvList();
   }
 
@@ -949,17 +1195,17 @@ async function sendOrStop() {
     userMsg.imagePreview = attachedImageDataUrl;
   }
   conv.messages.push(userMsg);
-
   const aiMsg = { role: 'assistant', model, content: '', thinking: '' };
   conv.messages.push(aiMsg);
 
-  input.value = '';
+  chatInputEl.value = '';
+  autoResizeInput();
   clearAttachedImage();
   renderChat();
 
   const btn = document.getElementById('sendBtn');
   btn.textContent = '⏹ Dừng';
-  btn.classList.add('btn-stop');
+  btn.classList.add('stop');
   abortCtrl = new AbortController();
 
   try {
@@ -968,14 +1214,12 @@ async function sendOrStop() {
       if (m.images) obj.images = m.images;
       return obj;
     });
-
     const resp = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, messages: apiMessages, stream: true }),
       signal: abortCtrl.signal
     });
-
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buf = '';
@@ -992,25 +1236,20 @@ async function sendOrStop() {
         if (!line.trim()) continue;
         try {
           const j = JSON.parse(line);
-          if (j.error) {
-            aiMsg.content += `\n\n⚠️ **Lỗi:** ${j.error}`;
-          }
+          if (j.error) aiMsg.content += `\n\n⚠️ **Lỗi:** ${j.error}`;
           if (j.message) {
             if (j.message.thinking) aiMsg.thinking += j.message.thinking;
-            if (j.message.content) {
-              aiMsg.content += j.message.content;
-              tokenCount++;
-            }
+            if (j.message.content) { aiMsg.content += j.message.content; tokenCount++; }
           }
           if (j.eval_count && j.eval_duration) {
             const tps = (j.eval_count / (j.eval_duration / 1e9)).toFixed(1);
             const sb = document.getElementById('speedBadge');
-            sb.style.display = 'inline-block';
-            sb.textContent = `⚡ ${tps} token/giây`;
-          } else if (tokenCount > 3) {
+            sb.style.display = 'inline-flex';
+            sb.textContent = `⚡ ${tps} tok/s`;
+          } else if (tokenCount > 4) {
             const sec = (performance.now() - t0) / 1000;
             const sb = document.getElementById('speedBadge');
-            sb.style.display = 'inline-block';
+            sb.style.display = 'inline-flex';
             sb.textContent = `⚡ ~${(tokenCount / sec).toFixed(1)} tok/s`;
           }
         } catch (_) {}
@@ -1025,9 +1264,10 @@ async function sendOrStop() {
   } finally {
     abortCtrl = null;
     btn.textContent = 'Gửi ➤';
-    btn.classList.remove('btn-stop');
+    btn.classList.remove('stop');
     saveConversations();
     refreshStatus();
+    refreshGpu();
   }
 }
 
@@ -1042,35 +1282,27 @@ function exportMarkdown() {
   a.click();
 }
 
-/* IMAGE STUDIO FUNCTIONS */
+/* Image Studio */
 function applyImgPreset(type) {
   const p = document.getElementById('imgPrompt');
   const seamless = document.getElementById('imgSeamless');
   const size = document.getElementById('imgSize');
   seamless.checked = false;
   size.value = '512x512';
-  if (type === 'sprite2d') {
-    p.value = '2d game character sprite, brave cyber knight with glowing energy sword, full body, clean dark solid background, crisp game art, vibrant colors, sharp details';
-  } else if (type === 'rpgicon') {
-    p.value = 'fantasy RPG game inventory icon, legendary golden treasure chest with glowing blue crystals, stylized hand-painted game asset, centered, dark background';
-  } else if (type === 'texture3d') {
-    p.value = 'top-down seamless game texture of ancient mossy stone dungeon floor tiles, PBR game material style, even lighting, ultra detailed';
-    seamless.checked = true;
-  } else if (type === 'appicon') {
-    p.value = 'modern sleek mobile app icon logo, minimalist glowing rocket launch symbol, rounded square gradient background, vector UI design, dribble style';
-  } else if (type === 'webhero') {
-    p.value = 'futuristic sci-fi digital city skyline at sunset, neon lights, modern website hero illustration, cinematic lighting, 8k artwork';
-    size.value = '768x512';
-  }
+  if (type === 'sprite2d') p.value = '2d game character sprite, brave cyber knight with glowing energy sword, full body, clean dark solid background, crisp game art, vibrant colors';
+  else if (type === 'rpgicon') p.value = 'fantasy RPG game inventory icon, legendary golden treasure chest with glowing blue crystals, stylized hand-painted game asset, centered, dark background';
+  else if (type === 'texture3d') { p.value = 'top-down seamless game texture of ancient mossy stone dungeon floor tiles, PBR game material style, even lighting, ultra detailed'; seamless.checked = true; }
+  else if (type === 'appicon') p.value = 'modern sleek mobile app icon logo, minimalist glowing rocket launch symbol, rounded square gradient background, clean vector UI design';
+  else if (type === 'webhero') { p.value = 'futuristic sci-fi digital city skyline at sunset, neon accents, modern website hero illustration, cinematic lighting, 8k artwork'; size.value = '768x512'; }
 }
 
 async function translatePromptToEnglish() {
   const box = document.getElementById('imgPrompt');
   const idea = box.value.trim();
-  if (!idea) { alert('Hãy nhập ý tưởng bằng tiếng Việt vào ô Mô tả hình ảnh trước!'); return; }
+  if (!idea) { alert('Hãy nhập ý tưởng bằng tiếng Việt trước!'); return; }
   const btn = document.getElementById('translatePromptBtn');
   btn.disabled = true;
-  btn.textContent = '⏳ Đang dịch bằng AI...';
+  btn.textContent = '⏳ Đang dịch...';
   try {
     const resp = await fetch('/api/chat', {
       method: 'POST',
@@ -1079,7 +1311,7 @@ async function translatePromptToEnglish() {
         model: 'qwen2.5-coder:7b',
         stream: false,
         messages: [
-          { role: 'system', content: 'Convert the user idea into a single concise comma-separated English Stable Diffusion image generation prompt optimized for DreamShaper 8 (include art style, lighting, quality tags). Output ONLY the English prompt, nothing else, no quotes.' },
+          { role: 'system', content: 'Convert the user idea into a single concise comma-separated English Stable Diffusion prompt optimized for DreamShaper 8. Output ONLY the English prompt, nothing else, no quotes.' },
           { role: 'user', content: idea }
         ]
       })
@@ -1091,12 +1323,8 @@ async function translatePromptToEnglish() {
       try { const j = JSON.parse(line); if (j.message?.content) out += j.message.content; } catch (_) {}
     }
     if (out.trim()) box.value = out.trim();
-  } catch (e) {
-    alert('Lỗi dịch prompt: ' + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '✨ Dịch Tiếng Việt → Prompt Anh';
-  }
+  } catch (e) { alert('Lỗi dịch: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = '✨ Dịch Việt → Anh'; }
 }
 
 async function generateImage() {
@@ -1110,8 +1338,8 @@ async function generateImage() {
   const btn = document.getElementById('genImgBtn');
   const msg = document.getElementById('imgStatusMsg');
   btn.disabled = true;
-  btn.textContent = '⏳ RTX 5060 đang vẽ ảnh...';
-  msg.textContent = 'Đang giải phóng VRAM và khởi chạy Vulkan Tensor Cores... (thường mất 3–8 giây)';
+  btn.textContent = '⏳ RTX 5060 đang vẽ...';
+  msg.textContent = 'Đang xả VRAM và khởi chạy Vulkan Tensor Cores (~4 giây)...';
 
   try {
     const r = await fetch('/api/generate-image', {
@@ -1121,15 +1349,20 @@ async function generateImage() {
     });
     const d = await r.json();
     if (!r.ok || d.error) throw new Error(d.error || 'Lỗi tạo ảnh');
-    msg.textContent = `✅ Đã vẽ xong trong ${d.image.elapsedSec} giây! Đã lưu vào Output_Images.`;
+    msg.textContent = `✅ Đã vẽ xong trong ${d.image.elapsedSec} giây!`;
     await loadImages();
-  } catch (err) {
-    msg.textContent = '⚠️ ' + err.message;
-  } finally {
+  } catch (err) { msg.textContent = '⚠️ ' + err.message; }
+  finally {
     btn.disabled = false;
-    btn.textContent = '🎨 Vẽ Hình Ảnh Ngay (Offline)';
+    btn.textContent = '🎨 Vẽ Hình Ảnh Offline';
     refreshStatus();
+    refreshGpu();
   }
+}
+
+function zoomImage(url) {
+  document.getElementById('modalImg').src = url;
+  document.getElementById('imgModal').classList.add('open');
 }
 
 async function loadImages() {
@@ -1138,23 +1371,43 @@ async function loadImages() {
     const d = await r.json();
     const grid = document.getElementById('galleryGrid');
     if (!d.images || !d.images.length) {
-      grid.innerHTML = `<div style="color:var(--muted);font-size:13.5px;">Chưa có ảnh nào. Hãy chọn một mẫu thiết kế bên trái và bấm <b>Vẽ Hình Ảnh Ngay</b>!</div>`;
+      grid.innerHTML = `<div style="color:var(--muted);font-size:13px;">Chưa có ảnh nào. Chọn mẫu bên trái và bấm <b>Vẽ Hình Ảnh Offline</b>!</div>`;
       return;
     }
     grid.innerHTML = d.images.map(img => `
       <div class="img-card">
-        <a href="${img.url}" target="_blank"><img src="${img.url}" alt="${escapeHtml(img.filename)}" /></a>
+        <img src="${img.url}" alt="${escapeHtml(img.filename)}" onclick="zoomImage('${img.url}')" />
         <div class="img-card-info">
-          <div style="color:#fff;font-weight:600;max-height:36px;overflow:hidden;">${escapeHtml(img.prompt || img.filename)}</div>
+          <div style="color:var(--text);font-weight:600;max-height:36px;overflow:hidden;">${escapeHtml(img.prompt || img.filename)}</div>
           <div>${img.width || 512}×${img.height || 512} • ${img.steps || 20} steps ${img.seamless ? '• 🔁 Seamless' : ''} ${img.elapsedSec ? `• ⚡ ${img.elapsedSec}s` : ''}</div>
-          <a href="${img.url}" download="${escapeHtml(img.filename)}" class="btn-small" style="text-align:center;text-decoration:none;">💾 Tải ảnh PNG</a>
+          <a href="${img.url}" download="${escapeHtml(img.filename)}" class="btn-icon" style="justify-content:center;text-decoration:none;height:28px;">💾 Tải ảnh PNG</a>
         </div>
       </div>
     `).join('');
   } catch (_) {}
 }
 
+/* VS Code Config Loader */
+async function loadVsCodeConfig() {
+  if (vsCodeRawJson) return;
+  try {
+    const r = await fetch('/api/vscode-config');
+    vsCodeRawJson = await r.text();
+    document.getElementById('vscodeCfgCode').innerHTML = highlightCode(vsCodeRawJson, 'json');
+  } catch (_) {}
+}
+function copyVsCodeConfig(btn) {
+  if (!vsCodeRawJson) return;
+  navigator.clipboard.writeText(vsCodeRawJson);
+  const old = btn.textContent;
+  btn.textContent = '✓ Đã sao chép!';
+  setTimeout(() => btn.textContent = old, 1500);
+}
+
+initTheme();
 refreshStatus();
+refreshGpu();
+setInterval(refreshGpu, 3000);
 setInterval(refreshStatus, 10000);
 loadConversations();
 </script>
