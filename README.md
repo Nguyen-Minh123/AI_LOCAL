@@ -1,4 +1,4 @@
-# 🚀 AI_LOCAL — Trạm AI Cá Nhân Chạy Thẳng Trên Máy Tính 100% Offline
+# MinhPhe studio — Trạm AI Cá Nhân Chạy Thẳng Trên Máy Tính 100% Offline
 
 Hệ thống AI cục bộ hoàn toàn **miễn phí, mã nguồn mở, không cần Wi-Fi** sau khi cài đặt, được thiết kế **độc lập (Portable)** nằm gọn trong một thư mục (mặc định `D:\AI_Models`) — **không cài đè vào ổ `C:` hệ thống**.
 

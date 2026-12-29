@@ -209,11 +209,17 @@ const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, `http://${HOST}:${PORT}`);
   const pathname = urlObj.pathname;
 
-  // Serve UI
+  // Serve UI & brand logo
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     const htmlPath = path.join(__dirname, 'index.html');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     fs.createReadStream(htmlPath).pipe(res);
+    return;
+  }
+  if (req.method === 'GET' && pathname === '/logo.svg') {
+    const svgPath = path.join(__dirname, 'logo.svg');
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
+    fs.createReadStream(svgPath).pipe(res);
     return;
   }
 
@@ -504,7 +510,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`====================================================`);
-  console.log(`  OFFLINE AI STUDIO DANG CHAY TAI: http://${HOST}:${PORT}`);
+  console.log(`  MinhPhe studio DANG CHAY TAI: http://${HOST}:${PORT}`);
   console.log(`  100% Cuc bo tren o D:\\AI_Models - Khong can Internet`);
   console.log(`====================================================`);
 });
