@@ -310,7 +310,7 @@
   .loaded-pill { font-size: 10.8px; color: var(--muted); max-width: 175px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Main Area */
-  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow: hidden; }
 
   .topbar {
     height: 48px;
@@ -601,10 +601,10 @@
   .modal-img { max-width: 90vw; max-height: 88vh; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); }
 
   /* Antigravity-Style 3-Pane Workspace IDE View */
-  .ws-layout { display: flex; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+  .ws-layout { display: flex; flex: 1; min-width: 0; width: 100%; height: 100%; overflow: hidden; }
   .ws-explorer {
-    width: 228px; background: var(--sidebar); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; flex-shrink: 0;
+    width: 210px; min-width: 170px; background: var(--sidebar); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
   }
   .ws-head {
     height: 42px; padding: 0 8px 0 11px; border-bottom: 1px solid var(--border);
@@ -629,7 +629,7 @@
   .ws-item:hover .ws-item-del { opacity: 0.8; }
   .ws-item-del:hover { opacity: 1; color: var(--red); }
 
-  .ws-center { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; border-right: 1px solid var(--border); }
+  .ws-center { flex: 1; display: flex; flex-direction: column; min-width: 240px; height: 100%; border-right: 1px solid var(--border); overflow: hidden; }
   .ws-editor-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
   #wsEditor {
     flex: 1; width: 100%; border: none; outline: none; resize: none;
@@ -664,9 +664,58 @@
   }
 
   .ws-agent {
-    width: 390px; min-width: 320px; background: var(--bg);
-    display: flex; flex-direction: column; flex-shrink: 0;
+    width: 340px; min-width: 260px; max-width: 36%; background: var(--bg);
+    display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
   }
+
+  /* Built-in Visual Folder Picker Modal */
+  .fb-modal {
+    width: 560px; max-width: 92vw; max-height: 78vh;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 16px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .fb-head {
+    padding: 13px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .fb-head strong { font-size: 14px; color: var(--text); }
+  .fb-bar {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px; background: var(--bg);
+  }
+  .fb-drives { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fb-chip {
+    height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .fb-chip:hover, .fb-chip.active { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
+  .fb-path-row { display: flex; gap: 6px; }
+  .fb-path-in {
+    flex: 1; height: 32px; background: var(--surface); border: 1px solid var(--border-strong);
+    color: var(--text); border-radius: 8px; padding: 0 10px; font-family: Consolas, monospace; font-size: 12.2px; outline: none;
+  }
+  .fb-path-in:focus { border-color: var(--accent); }
+  .fb-list { flex: 1; overflow-y: auto; padding: 8px; min-height: 240px; display: flex; flex-direction: column; gap: 2px; }
+  .fb-row {
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 9px;
+    font-size: 13px; color: var(--text-2); border: 1px solid transparent;
+  }
+  .fb-row:hover { background: var(--surface-2); color: var(--text); }
+  .fb-row svg { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; }
+  .fb-foot {
+    padding: 11px 14px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .fb-btn {
+    height: 33px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 12.6px; font-weight: 600; cursor: pointer;
+  }
+  .fb-btn:hover { background: var(--surface-hover); }
+  .fb-btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+  .fb-btn.primary:hover { opacity: 0.88; }
+  .fb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .ws-agent-scroll {
     flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px;
   }
@@ -688,6 +737,72 @@
     width: 100%; background: transparent; border: none; outline: none; resize: none;
     color: var(--text); font-family: inherit; font-size: 13px; min-height: 38px; max-height: 130px;
   }
+
+  /* Antigravity Additions: Slash/@ Mention Popup, Step Checklist, Diff, Artifacts, Automations, Rules/Skills */
+  .composer-card, .ws-agent-box { position: relative; }
+  .ac-popup {
+    display: none; position: absolute; left: 8px; bottom: calc(100% + 6px);
+    width: 310px; max-height: 240px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 12px; padding: 5px; box-shadow: var(--shadow); z-index: 350;
+  }
+  .ac-popup.open { display: block; }
+  .ac-item {
+    width: 100%; border: none; background: transparent; color: var(--text);
+    padding: 7px 9px; border-radius: 8px; cursor: pointer; text-align: left;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.4px;
+  }
+  .ac-item:hover, .ac-item.active { background: var(--surface-2); }
+  .ac-cmd { font-family: Consolas, monospace; font-weight: 700; color: var(--text); }
+  .ac-desc { font-size: 11.2px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .ag-steps-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 12px; margin: 8px 0; font-size: 12.4px;
+  }
+  .ag-steps-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 6px; }
+  .ag-step-row { display: flex; align-items: center; gap: 7px; padding: 3px 0; color: var(--text-2); }
+  .ag-step-row.done { color: var(--text); }
+  .ag-step-ico { width: 14px; text-align: center; font-weight: 700; }
+
+  .diff-badge {
+    font-family: Consolas, monospace; font-size: 10.8px; padding: 1px 6px; border-radius: 5px;
+    background: var(--surface-2); color: var(--text-2); margin-left: 6px;
+  }
+  .diff-line-add { background: rgba(34, 197, 94, 0.14); color: #4ade80; display: block; padding: 0 8px; }
+  .diff-line-del { background: rgba(239, 68, 68, 0.14); color: #f87171; display: block; padding: 0 8px; }
+  [data-theme="light"] .diff-line-add { color: #15803d; }
+  [data-theme="light"] .diff-line-del { color: #b91c1c; }
+
+  .mode-seg {
+    display: inline-flex; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 2px; gap: 2px;
+  }
+  .mode-seg button {
+    border: none; background: transparent; color: var(--muted); font-size: 11px; font-weight: 600;
+    padding: 3px 8px; border-radius: 5px; cursor: pointer;
+  }
+  .mode-seg button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+
+  .skill-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .skill-chip {
+    padding: 6px 11px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text-2); font-size: 12.2px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.13s;
+  }
+  .skill-chip.on { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
+
+  .ws-search-box { display: none; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .ws-search-box.open { display: block; }
+
+  .conv-pin { font-size: 11px; margin-right: 4px; opacity: 0.85; }
+  .msg-foot-actions { display: flex; gap: 6px; margin-top: 6px; opacity: 0; transition: opacity 0.14s; }
+  .msg:hover .msg-foot-actions { opacity: 1; }
+  .mini-pill-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
+  }
+  .mini-pill-btn:hover { color: var(--text); border-color: var(--border-strong); }
 </style>
 </head>
 <body>
@@ -729,11 +844,15 @@
     <span data-i18n="new_chat">Cuộc trò chuyện mới</span>
   </button>
 
-  <!-- Minimal Feature Links (Workspace, Image Studio, Plugins/VS Code) -->
+  <!-- Minimal Feature Links (Workspace, Automations, Image Studio, Plugins/VS Code) -->
   <nav class="ag-nav-list">
     <button id="navBtn-workspace" class="ag-nav-item" onclick="switchView('workspace')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
       <span data-i18n="nav_workspace_lbl">Workspace Agent</span>
+    </button>
+    <button id="navBtn-automations" class="ag-nav-item" onclick="switchView('automations')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+      <span data-i18n="nav_automations_lbl">Automations</span>
     </button>
     <button id="navBtn-image" class="ag-nav-item" onclick="switchView('image')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
@@ -804,6 +923,9 @@
       </span>
     </div>
     <div class="topbar-right">
+      <button id="artifactsBtn" class="icon-btn" onclick="openArtifactsModal()" data-i18n-tip="artifacts_tip" data-tip="Artifacts (Kế hoạch & Tài liệu)" data-tip-pos="bottom">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      </button>
       <button id="togglePreviewBtn" class="icon-btn" onclick="togglePreviewPane()" data-i18n-tip="preview_btn" data-tip="Khung chạy thử HTML / Game 2D" data-tip-pos="bottom">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/><polygon points="15 9 19 12 15 15 15 9" fill="currentColor" stroke="none"/></svg>
       </button>
@@ -823,6 +945,7 @@
 
         <div class="composer-outer">
           <div class="composer-card">
+            <div id="chatAcPopup" class="ac-popup"></div>
             <div id="imgPreviewBar" class="img-preview-bar">
               <img id="imgPreviewThumb" src="" alt="preview" />
               <span style="flex:1;font-size:12px;color:var(--text-2);" data-i18n="attached_img_label">Ảnh đính kèm • Vision</span>
@@ -893,7 +1016,7 @@
       <div class="ws-explorer">
         <div class="ws-head">
           <span id="wsFolderTitle" class="ws-folder-name" title="Workspace">Projects</span>
-          <div style="display:flex;gap:2px;">
+          <div style="display:flex;gap:1px;">
             <button class="icon-btn sm" onclick="browseWorkspace()" data-i18n-tip="ws_browse" data-tip="Mở thư mục dự án" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
             </button>
@@ -903,10 +1026,17 @@
             <button class="icon-btn sm" onclick="createNewFile()" data-i18n-tip="ws_new_file" data-tip="Tạo file mới" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
             </button>
+            <button class="icon-btn sm" onclick="toggleWsSearch()" data-i18n-tip="ws_search_code" data-tip="Tìm trong code" data-tip-pos="bottom">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </button>
             <button class="icon-btn sm" onclick="loadWorkspaceTree()" data-i18n-tip="refresh" data-tip="Làm mới" data-tip-pos="left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
           </div>
+        </div>
+        <div id="wsSearchBox" class="ws-search-box">
+          <input id="wsSearchInput" class="search-input" style="padding-left:9px;height:28px;" type="text" placeholder="Grep code..." onkeydown="if(event.key==='Enter') runWsCodeSearch(this.value)" />
+          <div id="wsSearchResults" style="max-height:170px;overflow-y:auto;margin-top:4px;font-size:11.5px;"></div>
         </div>
         <div id="wsTree" class="ws-tree"></div>
       </div>
@@ -964,8 +1094,12 @@
             </button>
             <div class="mp-menu" id="agentModelMenu"></div>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <label style="display:flex;align-items:center;gap:4px;font-size:11.2px;color:var(--muted);cursor:pointer;" data-i18n-tip="agent_auto_tip" data-tip="Tự động ghi file AI tạo vào dự án" data-tip-pos="bottom">
+          <div style="display:flex;align-items:center;gap:5px;">
+            <div class="mode-seg" title="Agent / Plan Mode">
+              <button id="agModeAct" type="button" class="active" onclick="setAgentMode('act')">Agent</button>
+              <button id="agModePlan" type="button" onclick="setAgentMode('plan')">Plan</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:3px;font-size:11px;color:var(--muted);cursor:pointer;" data-i18n-tip="agent_auto_tip" data-tip="Tự động ghi file AI tạo vào dự án" data-tip-pos="bottom">
               <input id="agentAutoApply" type="checkbox" checked style="cursor:pointer;" />
               Auto
             </label>
@@ -977,7 +1111,8 @@
         <div id="wsAgentScroll" class="ws-agent-scroll"></div>
         <div class="ws-agent-composer">
           <div class="ws-agent-box">
-            <textarea id="agentInput" data-i18n-ph="agent_ph" placeholder="Giao việc cho Agent (tạo dự án, thêm tính năng, sửa bug file đang mở)..."></textarea>
+            <div id="agentAcPopup" class="ac-popup"></div>
+            <textarea id="agentInput" data-i18n-ph="agent_ph" placeholder="Giao việc cho Agent (gõ / để chọn lệnh hoặc @ để đính kèm file)..."></textarea>
             <div style="display:flex;justify-content:flex-end;margin-top:4px;">
               <button id="agentSendBtn" class="send-circle" onclick="sendAgentOrStop()" data-i18n-tip="agent_send" data-tip="Chạy Agent (Enter)" data-tip-pos="left">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
@@ -1076,9 +1211,46 @@
     </div>
   </section>
 
-  <!-- VIEW 3: VS CODE & API -->
+  <!-- VIEW 2B: ANTIGRAVITY AUTOMATIONS -->
+  <section id="view-automations" class="view">
+    <div class="docs-wrap">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div>
+          <strong style="font-size:17px;" data-i18n="auto_page_title">Tự động hóa AI (Automations)</strong>
+          <div style="font-size:12.5px;color:var(--muted);" data-i18n="auto_page_sub">Tự động chạy quy trình kiểm tra code, tổng hợp tiến độ dự án định kỳ hoặc 1 chạm</div>
+        </div>
+        <button class="fb-btn primary" onclick="createNewAutomation()" data-i18n="auto_new_btn">+ Tạo quy trình</button>
+      </div>
+      <div id="automationsList"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: PLUGINS, RULES, SKILLS & VS CODE -->
   <section id="view-vscode" class="view">
     <div class="docs-wrap">
+      <!-- Antigravity Custom User Rules / Persistent Memory (AGENTS.md) -->
+      <div class="docs-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span data-i18n="rules_title">User Rules &amp; Bộ nhớ AI (AGENTS.md)</span>
+          </h3>
+          <button class="fb-btn primary" style="height:28px;font-size:12px;" onclick="saveUserRules(this)" data-i18n="save_btn">Lưu</button>
+        </div>
+        <p style="font-size:12.4px;color:var(--muted);margin-bottom:8px;" data-i18n="rules_sub">Các quy tắc tại đây (hoặc khi bạn gõ lệnh /learn trong Chat) sẽ luôn được AI tuân thủ trong mọi cuộc trò chuyện &amp; dự án.</p>
+        <textarea id="userRulesInput" rows="4" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:9px;padding:9px 11px;font-size:12.8px;font-family:inherit;outline:none;" placeholder="VD: Luôn giải thích ngắn gọn bằng tiếng Việt, viết code sạch tối ưu FPS, không cắt bớt code..."></textarea>
+      </div>
+
+      <!-- Antigravity Agent Skills Toggle Library -->
+      <div class="docs-card">
+        <h3>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span data-i18n="skills_title">Thư viện Kỹ năng chuyên sâu (Agent Skills)</span>
+        </h3>
+        <p style="font-size:12.4px;color:var(--muted);" data-i18n="skills_sub">Bật các kỹ năng để nạp thêm hướng dẫn chuyên gia cho AI cục bộ:</p>
+        <div id="skillsGrid" class="skill-chips"></div>
+      </div>
+
       <div class="docs-card">
         <h3>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
@@ -1114,6 +1286,60 @@ Models   : coder-game-2d3d:7b | coder-web-app:7b | qwen2.5-coder:14b | deepseek-
 <!-- Image Zoom Modal -->
 <div id="imgModal" class="modal-bg" onclick="this.classList.remove('open')">
   <img id="modalImg" class="modal-img" src="" alt="zoom" />
+</div>
+
+<!-- Artifacts Modal (Plans, Checklists, Walkthroughs) -->
+<div id="artifactsModal" class="modal-bg" onclick="if(event.target===this) closeArtifactsModal()">
+  <div class="fb-modal" style="width:740px;max-height:84vh;">
+    <div class="fb-head">
+      <strong data-i18n="artifacts_title">Artifacts — Kế hoạch &amp; Tài liệu dự án</strong>
+      <button class="icon-btn sm" onclick="closeArtifactsModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="artifactsBody" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;"></div>
+  </div>
+</div>
+
+<!-- Diff Viewer Modal -->
+<div id="diffModal" class="modal-bg" onclick="if(event.target===this) this.classList.remove('open')">
+  <div class="fb-modal" style="width:760px;max-height:84vh;">
+    <div class="fb-head">
+      <strong id="diffModalTitle">Diff</strong>
+      <button class="icon-btn sm" onclick="document.getElementById('diffModal').classList.remove('open')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <pre id="diffModalBody" style="flex:1;overflow:auto;padding:12px;font-family:Consolas,monospace;font-size:12.2px;line-height:1.5;background:var(--code-bg);color:var(--text-2);"></pre>
+  </div>
+</div>
+
+<!-- Built-in Visual Folder Browser Modal -->
+<div id="folderModal" class="modal-bg" onclick="if(event.target===this) closeFolderBrowser()">
+  <div class="fb-modal">
+    <div class="fb-head">
+      <strong data-i18n="fb_title">Chọn thư mục dự án</strong>
+      <button class="icon-btn sm" onclick="closeFolderBrowser()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="fb-bar">
+      <div id="fbDrives" class="fb-drives"></div>
+      <div class="fb-path-row">
+        <button id="fbUpBtn" class="icon-btn bordered" onclick="fbGoParent()" data-i18n-tip="fb_up" data-tip="Lên 1 cấp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+        </button>
+        <input id="fbPathInput" class="fb-path-in" type="text" placeholder="D:\..." />
+        <button class="fb-btn" onclick="fbLoadDir(document.getElementById('fbPathInput').value)" data-i18n="fb_go">Đi tới</button>
+      </div>
+    </div>
+    <div id="fbList" class="fb-list"></div>
+    <div class="fb-foot">
+      <span id="fbErr" style="font-size:11.8px;color:var(--red);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      <button class="fb-btn" onclick="closeFolderBrowser()" data-i18n="close">Đóng</button>
+      <button id="fbOpenBtn" class="fb-btn primary" onclick="fbConfirmOpen()" data-i18n="fb_open_this">Mở thư mục này</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1200,10 +1426,29 @@ const I18N = {
     nav_chat: 'Chat & Chạy thử',
     nav_workspace: 'Workspace Agent (Dự án)',
     nav_workspace_lbl: 'Workspace Agent',
+    nav_automations_lbl: 'Tự động hóa',
     nav_image: 'Xưởng vẽ AI',
     nav_image_lbl: 'Xưởng vẽ AI',
     nav_vscode: 'VS Code & API',
     nav_plugins_lbl: 'Plugins & VS Code',
+    artifacts_tip: 'Artifacts (Kế hoạch & Tài liệu)',
+    artifacts_title: 'Artifacts — Kế hoạch & Tài liệu dự án',
+    ws_search_code: 'Tìm trong code',
+    auto_page_title: 'Tự động hóa AI (Automations)',
+    auto_page_sub: 'Tự động chạy quy trình kiểm tra code, tổng hợp tiến độ dự án định kỳ hoặc 1 chạm',
+    auto_new_btn: '+ Tạo quy trình',
+    rules_title: 'User Rules & Bộ nhớ AI (AGENTS.md)',
+    rules_sub: 'Các quy tắc tại đây (hoặc khi gõ /learn trong Chat) sẽ luôn được AI tuân thủ trong mọi cuộc trò chuyện & dự án.',
+    skills_title: 'Thư viện Kỹ năng chuyên sâu (Agent Skills)',
+    skills_sub: 'Bật các kỹ năng để nạp thêm hướng dẫn chuyên gia cho AI cục bộ:',
+    save_btn: 'Lưu',
+    pin_tip: 'Ghim lên đầu',
+    rename_tip: 'Đổi tên',
+    save_artifact_btn: '+ Lưu Artifact',
+    proceed_btn: '▶ Thực thi kế hoạch',
+    undo_tip: 'Hoàn tác file',
+    diff_tip: 'Xem thay đổi (Diff)',
+    steps_hdr: 'Kế hoạch thực hiện (Steps)',
     nav_back: 'Quay lại',
     nav_fwd: 'Đi tiếp',
     search_tip: 'Tìm kiếm',
@@ -1249,6 +1494,12 @@ const I18N = {
     conn_err: 'Lỗi kết nối',
     user_md_lbl: 'Bạn',
     ws_browse: 'Mở thư mục dự án',
+    fb_title: 'Chọn thư mục dự án',
+    fb_up: 'Lên 1 cấp',
+    fb_go: 'Đi tới',
+    fb_open_this: 'Mở thư mục này',
+    fb_empty: 'Không có thư mục con nào ở đây.',
+    fb_blocked: 'Thư mục hệ thống được bảo vệ (chọn thư mục dự án khác).',
     ws_new_proj: 'Tạo dự án mới',
     ws_new_file: 'Tạo file mới',
     refresh: 'Làm mới',
@@ -1319,10 +1570,29 @@ const I18N = {
     nav_chat: 'Chat & Live Preview',
     nav_workspace: 'Workspace Agent (Projects)',
     nav_workspace_lbl: 'Workspace Agent',
+    nav_automations_lbl: 'Automations',
     nav_image: 'AI Image Studio',
     nav_image_lbl: 'Image Studio',
     nav_vscode: 'VS Code & Local API',
     nav_plugins_lbl: 'Plugins & VS Code',
+    artifacts_tip: 'Artifacts (Plans & Docs)',
+    artifacts_title: 'Artifacts — Project Plans & Documents',
+    ws_search_code: 'Search in codebase',
+    auto_page_title: 'AI Automations',
+    auto_page_sub: 'Run scheduled or one-click automated code audits, roadmaps, and tasks on your project',
+    auto_new_btn: '+ New Automation',
+    rules_title: 'User Rules & AI Memory (AGENTS.md)',
+    rules_sub: 'Rules saved here (or added via /learn in Chat) are automatically enforced across all chats & projects.',
+    skills_title: 'Specialized Agent Skills Library',
+    skills_sub: 'Toggle domain skills to inject expert architectural guidelines into your local models:',
+    save_btn: 'Save',
+    pin_tip: 'Pin to top',
+    rename_tip: 'Rename',
+    save_artifact_btn: '+ Save Artifact',
+    proceed_btn: '▶ Proceed with Plan',
+    undo_tip: 'Undo file edit',
+    diff_tip: 'View Diff',
+    steps_hdr: 'Execution Steps',
     nav_back: 'Back',
     nav_fwd: 'Forward',
     search_tip: 'Search',
@@ -1368,6 +1638,12 @@ const I18N = {
     conn_err: 'Connection error',
     user_md_lbl: 'You',
     ws_browse: 'Open project folder',
+    fb_title: 'Select Project Folder',
+    fb_up: 'Parent folder',
+    fb_go: 'Go',
+    fb_open_this: 'Open This Folder',
+    fb_empty: 'No subfolders inside this directory.',
+    fb_blocked: 'Protected system folder (please pick another project directory).',
     ws_new_proj: 'Create new project',
     ws_new_file: 'Create new file',
     refresh: 'Refresh',
@@ -1717,8 +1993,9 @@ function switchView(name, btn, skipHistory) {
   document.getElementById('togglePreviewBtn').style.display = name === 'chat' ? 'inline-flex' : 'none';
   if (!skipHistory) recordNav(name, currentConvId);
   if (name === 'workspace') initWorkspaceView();
+  if (name === 'automations') renderAutomations();
   if (name === 'image') loadImages();
-  if (name === 'vscode') loadVsCodeConfig();
+  if (name === 'vscode') { loadVsCodeConfig(); renderRulesAndSkills(); }
 }
 
 async function refreshSidebarProjects() {
@@ -1828,11 +2105,16 @@ function toggleModelMenu(pickerId, ev) {
   if (!wasOpen) target.classList.add('open');
 }
 
-document.addEventListener('click', () => {
+document.addEventListener('click', (e) => {
   document.querySelectorAll('.mp-picker.open').forEach(p => p.classList.remove('open'));
+  if (!e.target.closest('.ac-popup')) {
+    document.querySelectorAll('.ac-popup.open').forEach(p => p.classList.remove('open'));
+  }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') document.querySelectorAll('.mp-picker.open').forEach(p => p.classList.remove('open'));
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.mp-picker.open, .ac-popup.open').forEach(p => p.classList.remove('open'));
+  }
 });
 
 function selectModelFor(target, modelId) {
@@ -1966,16 +2248,39 @@ function deleteConv(id, ev) {
     saveConversations();
   }
 }
+function togglePinConv(id, ev) {
+  ev.stopPropagation();
+  const c = conversations.find(x => x.id === id);
+  if (!c) return;
+  c.pinned = !c.pinned;
+  renderConvList();
+  saveConversations();
+}
+function renameConv(id, ev) {
+  ev.stopPropagation();
+  const c = conversations.find(x => x.id === id);
+  if (!c) return;
+  const next = prompt(currentLang === 'en' ? 'Rename conversation:' : 'Đổi tên cuộc trò chuyện:', c.title);
+  if (next && next.trim()) {
+    c.title = next.trim();
+    renderConvList();
+    saveConversations();
+  }
+}
 function renderConvList() {
   const q = (document.getElementById('convSearch').value || '').toLowerCase();
-  const filtered = conversations.filter(c => c.title.toLowerCase().includes(q));
+  const filtered = conversations
+    .filter(c => c.title.toLowerCase().includes(q))
+    .sort((a, b) => (Boolean(b.pinned) - Boolean(a.pinned)));
   document.getElementById('convList').innerHTML = filtered.map(c => {
     const ts = c.updatedAt || Number(String(c.id).replace('conv_', '')) || 0;
     return `
     <div class="conv-item ${c.id === currentConvId && activeViewName === 'chat' ? 'active' : ''}" onclick="selectConv('${c.id}')">
-      <span class="conv-title">${escapeHtml(c.title)}</span>
+      <span class="conv-title">${c.pinned ? '<span class="conv-pin">★</span>' : ''}${escapeHtml(c.title)}</span>
       <span class="conv-meta">
         <span class="conv-time">${formatRelTime(ts)}</span>
+        <button class="conv-del" onclick="togglePinConv('${c.id}', event)" title="${t('pin_tip')}">★</button>
+        <button class="conv-del" onclick="renameConv('${c.id}', event)" title="${t('rename_tip')}">✎</button>
         <button class="conv-del" onclick="deleteConv('${c.id}', event)" title="${t('del_tip')}">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -2042,6 +2347,10 @@ function renderChat() {
           ${imgHtml}
           ${thinkHtml}
           <div>${isUser ? `<p>${escapeHtml(mainContent).replace(/\n/g, '<br/>')}</p>` : renderMarkdown(mainContent)}</div>
+          ${!isUser && mainContent ? `<div class="msg-foot-actions">
+            <button class="mini-pill-btn" onclick="saveMsgAsArtifact(${idx})">${t('save_artifact_btn')}</button>
+            ${m.isPlan ? `<button class="mini-pill-btn" style="background:var(--accent);color:var(--accent-fg);border-color:transparent;" onclick="executePlanInWorkspace(${idx})">${t('proceed_btn')}</button>` : ''}
+          </div>` : ''}
         </div>
       </div>`;
   }).join('');
@@ -2086,24 +2395,34 @@ chatInputEl.addEventListener('keydown', (e) => {
 
 async function sendOrStop() {
   if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; return; }
-  const text = chatInputEl.value.trim();
-  if (!text && !attachedImageBase64) return;
+  const rawText = chatInputEl.value.trim();
+  if (!rawText && !attachedImageBase64) return;
+
+  // Handle Antigravity Slash Commands (/learn, /compact, /plan, /review, /fix, /test)
+  const slashResult = await handleChatSlashCommand(rawText);
+  if (slashResult.handled) {
+    chatInputEl.value = '';
+    autoResizeInput();
+    return;
+  }
+  const text = await resolveAtMentions(slashResult.transformedText || rawText);
+  const isPlanReq = slashResult.isPlan || false;
 
   const model = currentChatModel || 'qwen2.5-coder:7b';
   const conv = getCurrentConv();
   conv.updatedAt = Date.now();
-  if (conv.messages.length === 0 && text) {
-    conv.title = text.slice(0, 38);
+  if (conv.messages.length === 0 && rawText) {
+    conv.title = rawText.slice(0, 38);
     renderConvList();
   }
 
-  const userMsg = { role: 'user', content: text || t('attached_fallback') };
+  const userMsg = { role: 'user', content: rawText || t('attached_fallback'), resolvedPrompt: text };
   if (attachedImageBase64) {
     userMsg.images = [attachedImageBase64];
     userMsg.imagePreview = attachedImageDataUrl;
   }
   conv.messages.push(userMsg);
-  const aiMsg = { role: 'assistant', model, content: '', thinking: '' };
+  const aiMsg = { role: 'assistant', model, content: '', thinking: '', isPlan: isPlanReq };
   conv.messages.push(aiMsg);
 
   chatInputEl.value = '';
@@ -2118,11 +2437,14 @@ async function sendOrStop() {
   abortCtrl = new AbortController();
 
   try {
-    const apiMessages = conv.messages.slice(0, -1).map(m => {
-      const obj = { role: m.role, content: m.content };
+    const sysCtx = buildCustomSystemContext();
+    const apiMessages = [];
+    if (sysCtx) apiMessages.push({ role: 'system', content: sysCtx });
+    for (const m of conv.messages.slice(0, -1)) {
+      const obj = { role: m.role, content: m.resolvedPrompt || m.content };
       if (m.images) obj.images = m.images;
-      return obj;
-    });
+      apiMessages.push(obj);
+    }
     const resp = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2173,6 +2495,9 @@ async function sendOrStop() {
     btn.innerHTML = SVG_SEND;
     btn.classList.remove('stop');
     btn.setAttribute('data-tip', t('send_tip'));
+    if (aiMsg.isPlan && aiMsg.content.trim()) {
+      createArtifact('Plan: ' + conv.title, aiMsg.content, 'plan');
+    }
     saveConversations();
     refreshStatus();
     refreshGpu();
@@ -2360,12 +2685,86 @@ async function loadWorkspaceTree() {
   } catch (_) {}
 }
 
-async function browseWorkspace() {
-  const r = await fetch('/api/workspace/browse', { method: 'POST' });
-  const d = await r.json();
-  if (d.error) alert(d.error);
-  if (d.ok) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = t('no_file_open'); await loadWorkspaceTree(); }
+let fbCurrentDir = '';
+let fbParentDir = '';
+
+function browseWorkspace() {
+  document.getElementById('folderModal').classList.add('open');
+  fbLoadDir(wsPath || 'D:\\AI_Models\\Projects');
 }
+
+function closeFolderBrowser() {
+  document.getElementById('folderModal').classList.remove('open');
+}
+
+async function fbLoadDir(dirPath) {
+  const errEl = document.getElementById('fbErr');
+  const listEl = document.getElementById('fbList');
+  errEl.textContent = '';
+  try {
+    const r = await fetch('/api/fs/list?dir=' + encodeURIComponent(dirPath || ''));
+    const d = await r.json();
+    if (d.error) errEl.textContent = d.error;
+    fbCurrentDir = d.current || '';
+    fbParentDir = d.parent || '';
+    document.getElementById('fbPathInput').value = fbCurrentDir;
+    document.getElementById('fbUpBtn').disabled = !fbCurrentDir;
+
+    const drivesEl = document.getElementById('fbDrives');
+    drivesEl.innerHTML = (d.drives || []).map(drv => {
+      const act = fbCurrentDir.toUpperCase().startsWith(drv.toUpperCase());
+      return `<button type="button" class="fb-chip ${act ? 'active' : ''}" onclick="fbLoadDir('${drv.replace(/\\/g,'\\\\')}')">${drv}</button>`;
+    }).join('');
+
+    const openBtn = document.getElementById('fbOpenBtn');
+    if (fbCurrentDir && d.canOpen === false) {
+      openBtn.disabled = true;
+      errEl.textContent = t('fb_blocked');
+    } else {
+      openBtn.disabled = !fbCurrentDir;
+    }
+
+    const folders = d.folders || [];
+    if (!folders.length) {
+      listEl.innerHTML = `<div style="padding:16px;font-size:12.5px;color:var(--muted);text-align:center;">${t('fb_empty')}</div>`;
+      return;
+    }
+    listEl.innerHTML = folders.map(f => {
+      const enc = encodeURIComponent(f.path);
+      return `<div class="fb-row" onclick="fbLoadDir(decodeURIComponent('${enc}'))">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span>${escapeHtml(f.name)}</span>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+}
+
+function fbGoParent() {
+  fbLoadDir(fbParentDir);
+}
+
+async function fbConfirmOpen() {
+  const target = (document.getElementById('fbPathInput').value || fbCurrentDir).trim();
+  if (!target) return;
+  const r = await fetch('/api/workspace/open', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: target })
+  });
+  const d = await r.json();
+  if (d.error) { document.getElementById('fbErr').textContent = d.error; return; }
+  closeFolderBrowser();
+  wsOpenFile = '';
+  document.getElementById('wsEditor').value = '';
+  document.getElementById('wsActiveFile').textContent = t('no_file_open');
+  await loadWorkspaceTree();
+  await refreshSidebarProjects();
+}
+
+document.getElementById('fbPathInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') fbLoadDir(e.target.value);
+});
 
 async function createNewProject() {
   const name = prompt(t('prompt_new_proj'), 'MyGame2D');
@@ -2489,6 +2888,41 @@ document.getElementById('wsTermIn').addEventListener('keydown', (e) => {
 });
 
 /* Antigravity-Style AI Agent inside Workspace */
+let agentMode = 'act';
+let fileDiffCache = {};
+
+function setAgentMode(mode) {
+  agentMode = mode === 'plan' ? 'plan' : 'act';
+  document.getElementById('agModeAct').classList.toggle('active', agentMode === 'act');
+  document.getElementById('agModePlan').classList.toggle('active', agentMode === 'plan');
+}
+
+function toggleWsSearch() {
+  const box = document.getElementById('wsSearchBox');
+  const open = box.classList.toggle('open');
+  if (open) document.getElementById('wsSearchInput').focus();
+}
+
+async function runWsCodeSearch(query) {
+  const resEl = document.getElementById('wsSearchResults');
+  if (!query || !query.trim()) { resEl.innerHTML = ''; return; }
+  resEl.innerHTML = `<div style="color:var(--muted);padding:4px;">...</div>`;
+  try {
+    const r = await fetch('/api/workspace/search?q=' + encodeURIComponent(query.trim()));
+    const d = await r.json();
+    if (!d.matches || !d.matches.length) {
+      resEl.innerHTML = `<div style="color:var(--muted);padding:4px;">0 matches</div>`;
+      return;
+    }
+    resEl.innerHTML = d.matches.map(m => {
+      const enc = encodeURIComponent(m.path);
+      return `<div class="ws-item" onclick="openWorkspaceFile('${enc}')" title="${escapeHtml(m.text)}">
+        <span class="ws-item-name"><b>${escapeHtml(m.path)}</b>:${m.line} — ${escapeHtml(m.text)}</span>
+      </div>`;
+    }).join('');
+  } catch (_) {}
+}
+
 function clearAgentChat() {
   agentMessages = [];
   renderAgentChat();
@@ -2506,7 +2940,15 @@ function parseAgentFiles(text) {
   while ((m = cmdRe.exec(text)) !== null) {
     cmds.push(m[1].trim());
   }
-  return { files, cmds };
+  const steps = [];
+  const stepMatch = text.match(/<steps>([\s\S]*?)(?:<\/steps>|$)/);
+  if (stepMatch) {
+    for (const line of stepMatch[1].split('\n')) {
+      const sm = line.match(/^\s*[-*]\s*\[([ xX~])\]\s*(.+)$/);
+      if (sm) steps.push({ done: sm[1].toLowerCase() === 'x', wip: sm[1] === '~', title: sm[2].trim() });
+    }
+  }
+  return { files, cmds, steps };
 }
 
 async function applyAgentFile(pathEnc, contentEnc, btn) {
@@ -2516,11 +2958,54 @@ async function applyAgentFile(pathEnc, contentEnc, btn) {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path: rel, content })
   });
+  const d = await r.json();
   if (r.ok) {
+    fileDiffCache[rel] = { oldText: d.prevContent || '', newText: content, added: d.linesAdded || 0, removed: d.linesRemoved || 0 };
     if (btn) btn.innerHTML = SVG_CHECK;
     await loadWorkspaceTree();
     await openWorkspaceFile(encodeURIComponent(rel));
+    renderAgentChat();
   }
+}
+
+async function undoAgentFile(pathEnc) {
+  const rel = decodeURIComponent(pathEnc);
+  const r = await fetch('/api/workspace/undo', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: rel })
+  });
+  const d = await r.json();
+  if (!r.ok || d.error) { alert(d.error || 'Cannot undo'); return; }
+  delete fileDiffCache[rel];
+  await loadWorkspaceTree();
+  if (d.restoredExisted) await openWorkspaceFile(encodeURIComponent(rel));
+  else if (wsOpenFile === rel) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = t('no_file_open'); }
+  renderAgentChat();
+}
+
+function showFileDiff(pathEnc) {
+  const rel = decodeURIComponent(pathEnc);
+  const info = fileDiffCache[rel];
+  document.getElementById('diffModalTitle').textContent = 'Diff • ' + rel;
+  const body = document.getElementById('diffModalBody');
+  if (!info) {
+    body.textContent = 'No cached diff available for ' + rel;
+  } else {
+    const oldLines = info.oldText ? info.oldText.split('\n') : [];
+    const newLines = info.newText ? info.newText.split('\n') : [];
+    const oldSet = new Set(oldLines);
+    const newSet = new Set(newLines);
+    let html = '';
+    for (const l of oldLines) {
+      if (!newSet.has(l)) html += `<span class="diff-line-del">- ${escapeHtml(l)}</span>`;
+    }
+    for (const l of newLines) {
+      if (!oldSet.has(l)) html += `<span class="diff-line-add">+ ${escapeHtml(l)}</span>`;
+      else html += `  ${escapeHtml(l)}\n`;
+    }
+    body.innerHTML = html || '(No changes)';
+  }
+  document.getElementById('diffModal').classList.add('open');
 }
 
 function renderAgentChat() {
@@ -2534,46 +3019,81 @@ function renderAgentChat() {
     </div>`;
     return;
   }
-  box.innerHTML = agentMessages.map(m => {
+  box.innerHTML = agentMessages.map((m, idx) => {
     if (m.role === 'user') {
-      return `<div class="msg user" style="max-width:100%;"><div class="msg-bubble" style="font-size:13px;">${escapeHtml(m.content).replace(/\n/g, '<br/>')}</div></div>`;
+      return `<div class="msg user" style="max-width:100%;"><div class="msg-bubble" style="font-size:13px;">${escapeHtml(m.display || m.content).replace(/\n/g, '<br/>')}</div></div>`;
     }
-    const { files, cmds } = parseAgentFiles(m.content || '');
-    const cleanText = (m.content || '').replace(/```file:[^\n`]+\n[\s\S]*?```/g, '').replace(/```cmd\n[\s\S]*?```/g, '').trim();
+    const { files, cmds, steps } = parseAgentFiles(m.content || '');
+    const cleanText = (m.content || '')
+      .replace(/<steps>[\s\S]*?(?:<\/steps>|$)/g, '')
+      .replace(/```file:[^\n`]+\n[\s\S]*?```/g, '')
+      .replace(/```cmd\n[\s\S]*?```/g, '').trim();
+
+    const stepsHtml = steps.length ? `<div class="ag-steps-box">
+      <div class="ag-steps-title">${t('steps_hdr')}</div>
+      ${steps.map(s => `<div class="ag-step-row ${s.done ? 'done' : ''}"><span class="ag-step-ico">${s.done ? '✓' : s.wip ? '⏳' : '○'}</span><span>${escapeHtml(s.title)}</span></div>`).join('')}
+    </div>` : '';
+
     const cards = files.map(f => {
       const pEnc = encodeURIComponent(f.path);
       const cEnc = encodeURIComponent(f.content);
       const isHtml = /\.html?$/i.test(f.path);
+      const df = fileDiffCache[f.path];
+      const diffTag = df ? `<span class="diff-badge">+${df.added}${df.removed ? ' / -' + df.removed : ''}</span>` : '';
       return `<div class="agent-file-card">
-        <span>${m.applied ? '✓ ' : ''}<code>${escapeHtml(f.path)}</code></span>
-        <div style="display:flex;gap:4px;">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.applied ? '✓ ' : ''}<code>${escapeHtml(f.path)}</code>${diffTag}</span>
+        <div style="display:flex;gap:3px;flex-shrink:0;">
+          ${df ? `<button class="icon-btn sm bordered" onclick="showFileDiff('${pEnc}')" data-tip="${t('diff_tip')}" data-tip-pos="bottom" style="font-size:10px;font-weight:700;">±</button>` : ''}
+          ${df ? `<button class="icon-btn sm bordered" onclick="undoAgentFile('${pEnc}')" data-tip="${t('undo_tip')}" data-tip-pos="bottom">↶</button>` : ''}
           <button class="icon-btn sm bordered" onclick="applyAgentFile('${pEnc}','${cEnc}',this)" data-tip="${t('agent_write_tip')}" data-tip-pos="left">${SVG_CHECK}</button>
           ${isHtml ? `<button class="icon-btn sm accent-solid" onclick="openWorkspaceFile('${pEnc}').then(()=>toggleWorkspacePreview(true))" data-tip="${t('run_preview_tip')}" data-tip-pos="left">${SVG_PLAY}</button>` : ''}
         </div>
       </div>`;
     }).join('');
     const cmdCards = cmds.map(c => `<div class="agent-file-card"><code>${escapeHtml(c)}</code><button class="icon-btn sm accent-solid" onclick="runWorkspaceCommand(decodeURIComponent('${encodeURIComponent(c)}'))" data-tip="${t('agent_run_cmd_tip')}" data-tip-pos="left">${SVG_PLAY}</button></div>`).join('');
+    const planProceedBtn = m.isPlan && m.content ? `<div style="margin-top:8px;"><button class="fb-btn primary" style="height:29px;font-size:12px;" onclick="proceedFromAgentPlan(${idx})">${t('proceed_btn')}</button></div>` : '';
     return `<div class="msg assistant" style="max-width:100%;">
-      <div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" /><span>Agent</span></div>
-      <div class="msg-bubble" style="font-size:13px;">${renderMarkdown(cleanText || (files.length ? t('agent_processed') : '...'))}${cards}${cmdCards}</div>
+      <div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" /><span>${m.isPlan ? 'Plan' : 'Agent'}</span></div>
+      <div class="msg-bubble" style="font-size:13px;">${stepsHtml}${renderMarkdown(cleanText || (files.length ? t('agent_processed') : '...'))}${cards}${cmdCards}${planProceedBtn}</div>
     </div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
 
+function proceedFromAgentPlan(idx) {
+  const planMsg = agentMessages[idx];
+  if (!planMsg) return;
+  setAgentMode('act');
+  agentInputEl.value = currentLang === 'en'
+    ? 'Execute the approved plan above completely and write all required project files.'
+    : 'Hãy thực thi trọn vẹn bản kế hoạch ở trên và tạo/cập nhật đầy đủ toàn bộ các file dự án.';
+  sendAgentOrStop();
+}
+
 const agentInputEl = document.getElementById('agentInput');
 agentInputEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAgentOrStop(); }
+  if (e.key === 'Enter' && !e.shiftKey) {
+    const pop = document.getElementById('agentAcPopup');
+    if (pop && pop.classList.contains('open')) return;
+    e.preventDefault();
+    sendAgentOrStop();
+  }
 });
 
 async function sendAgentOrStop() {
   if (agentAbort) { agentAbort.abort(); agentAbort = null; return; }
-  const text = agentInputEl.value.trim();
-  if (!text) return;
+  const rawText = agentInputEl.value.trim();
+  if (!rawText) return;
 
+  let isPlanTurn = (agentMode === 'plan');
+  let cleanRaw = rawText;
+  if (rawText.startsWith('/plan ')) { isPlanTurn = true; cleanRaw = rawText.slice(6).trim(); }
+  else if (rawText === '/compact') { agentMessages = agentMessages.slice(-2); agentInputEl.value = ''; renderAgentChat(); return; }
+
+  const resolvedText = await resolveAtMentions(cleanRaw);
   const model = currentAgentModel || 'coder-game-2d3d:7b';
-  agentMessages.push({ role: 'user', content: text });
-  const aiMsg = { role: 'assistant', content: '', applied: false };
+  agentMessages.push({ role: 'user', display: rawText, content: resolvedText });
+  const aiMsg = { role: 'assistant', content: '', applied: false, isPlan: isPlanTurn };
   agentMessages.push(aiMsg);
   agentInputEl.value = '';
   renderAgentChat();
@@ -2585,23 +3105,36 @@ async function sendAgentOrStop() {
 
   const fileListStr = wsItems.filter(i => i.type === 'file').map(i => i.path).slice(0, 60).join(', ') || '(trống)';
   const openContent = wsOpenFile ? document.getElementById('wsEditor').value.slice(0, 6000) : '';
-  const langRule = currentLang === 'en'
-    ? '4. Reply concisely in English.'
-    : '4. Giải thích ngắn gọn bằng tiếng Việt.';
-  const sysPrompt = `You are MinhPhe Agent — an autonomous local coding agent operating directly on the user's workspace (like Antigravity / Cursor).
+  const langRule = currentLang === 'en' ? 'Reply concisely in English.' : 'Giải thích ngắn gọn bằng tiếng Việt.';
+  const customCtx = buildCustomSystemContext();
+
+  const sysPrompt = isPlanTurn
+    ? `You are MinhPhe Architect in PLAN MODE (like Antigravity /plan).
 Active workspace: ${wsPath}
 Existing files: ${fileListStr}
 ${wsOpenFile ? `Currently open file (${wsOpenFile}):\n\`\`\`\n${openContent}\n\`\`\`` : ''}
+${customCtx}
+Create a clear, structured step-by-step Implementation Plan (architecture, files to create/modify, key logic). Do NOT write full file implementations yet — wait for user approval. ${langRule}`
+    : `You are MinhPhe Agent — an autonomous local coding agent operating directly on the user's workspace (like Antigravity).
+Active workspace: ${wsPath}
+Existing files: ${fileListStr}
+${wsOpenFile ? `Currently open file (${wsOpenFile}):\n\`\`\`\n${openContent}\n\`\`\`` : ''}
+${customCtx}
 
-MANDATORY RULES FOR CREATING OR EDITING FILES:
-1. Always output the FULL complete content of each file using fenced blocks prefixed with "file:" and the relative path, e.g.:
+MANDATORY RULES:
+1. Begin with a brief <steps> checklist of 2-5 steps, marking completed items [x], e.g.:
+<steps>
+- [x] Design structure
+- [x] Implement files
+</steps>
+2. Output FULL complete files using fenced blocks prefixed with "file:" and the relative path:
 \`\`\`file:index.html
 <!DOCTYPE html>
 ...complete runnable code...
 \`\`\`
-2. NEVER omit code with "..." or "// add code here". Always write complete, working code.
-3. If a terminal command is needed, place it in a \`\`\`cmd ... \`\`\` block.
-${langRule}`;
+3. NEVER omit code with "..." or placeholders.
+4. Optional terminal commands go in \`\`\`cmd ... \`\`\`.
+5. ${langRule}`;
 
   try {
     const payloadMsgs = [
@@ -2632,15 +3165,20 @@ ${langRule}`;
       renderAgentChat();
     }
 
-    // Auto-apply all ```file:...``` blocks directly into the Workspace!
-    if (document.getElementById('agentAutoApply').checked) {
+    if (isPlanTurn && aiMsg.content.trim()) {
+      createArtifact('Workspace Plan: ' + cleanRaw.slice(0, 36), aiMsg.content, 'plan');
+    } else if (document.getElementById('agentAutoApply').checked) {
       const { files } = parseAgentFiles(aiMsg.content);
       if (files.length > 0) {
         for (const f of files) {
-          await fetch('/api/workspace/file', {
+          const wr = await fetch('/api/workspace/file', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ path: f.path, content: f.content })
           });
+          const wd = await wr.json();
+          if (wr.ok) {
+            fileDiffCache[f.path] = { oldText: wd.prevContent || '', newText: f.content, added: wd.linesAdded || 0, removed: wd.linesRemoved || 0 };
+          }
         }
         aiMsg.applied = true;
         await loadWorkspaceTree();
@@ -2659,6 +3197,383 @@ ${langRule}`;
     refreshGpu();
   }
 }
+
+/* ================= ANTIGRAVITY STORE: RULES, SKILLS, ARTIFACTS, AUTOMATIONS, SLASH & @FILE ================= */
+let agStore = { rules: '', enabledSkills: ['clean-architecture'], artifacts: [], automations: [] };
+
+const SKILLS_LIBRARY = [
+  { id: 'clean-architecture', title: 'Clean Architecture', prompt: 'Follow modular Clean Architecture, clear separation of concerns, and defensive error handling.' },
+  { id: 'unity-3d-zerogc', title: 'Unity 3D / C# Zero-GC', prompt: 'For Unity C#, avoid GC allocations in Update/FixedUpdate, cache component references, use Object Pooling and State Machines.' },
+  { id: 'godot-4-pro', title: 'Godot 4 GDScript/C#', prompt: 'Follow Godot 4.x best practices: typed GDScript, Signals decoupled architecture, CharacterBody2D/3D.' },
+  { id: 'fullstack-web', title: 'Modern Web Full-Stack', prompt: 'Write responsive accessible UI, clean semantic HTML/CSS/JS or React/Next.js, secure API validation.' },
+  { id: 'mobile-flutter', title: 'Flutter Mobile App', prompt: 'Use clean widget composition, const constructors, responsive layouts, and offline-ready local persistence.' },
+  { id: 'security-fps-audit', title: 'Security & FPS Audit', prompt: 'Proactively check for XSS/SQLi/path-traversal vulnerabilities and CPU/GPU frame-time bottlenecks.' }
+];
+
+const SLASH_COMMANDS = [
+  { cmd: '/plan ', descVi: 'Lập kế hoạch từng bước & lưu vào Artifacts', descEn: 'Create step-by-step Plan Artifact before coding' },
+  { cmd: '/review ', descVi: 'Kiểm tra bug, bảo mật & tối ưu hiệu năng/FPS', descEn: 'Audit code for bugs, security & FPS bottlenecks' },
+  { cmd: '/fix ', descVi: 'Phân tích nguyên nhân gốc & viết code sửa lỗi', descEn: 'Diagnose root cause and output complete fix' },
+  { cmd: '/test ', descVi: 'Tự động viết Unit Test cho mã nguồn', descEn: 'Generate comprehensive unit tests' },
+  { cmd: '/compact', descVi: 'Tóm tắt gọn hội thoại để nhẹ bộ nhớ ngữ cảnh', descEn: 'Compact conversation history to free context window' },
+  { cmd: '/learn ', descVi: 'Dạy & lưu quy tắc riêng vào User Rules (AGENTS.md)', descEn: 'Persist a custom rule into User Rules (AGENTS.md)' }
+];
+
+async function loadAgStoreFromServer() {
+  try {
+    const r = await fetch('/api/antigravity/store');
+    agStore = await r.json();
+    renderRulesAndSkills();
+    renderAutomations();
+  } catch (_) {}
+}
+
+async function syncAgStore(patch) {
+  agStore = { ...agStore, ...patch };
+  try {
+    await fetch('/api/antigravity/store', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch)
+    });
+  } catch (_) {}
+}
+
+function buildCustomSystemContext() {
+  const parts = [];
+  if (agStore.rules && agStore.rules.trim()) {
+    parts.push(`[USER RULES / MEMORY (ALWAYS FOLLOW)]:\n${agStore.rules.trim()}`);
+  }
+  const activeSkills = SKILLS_LIBRARY.filter(s => (agStore.enabledSkills || []).includes(s.id));
+  if (activeSkills.length) {
+    parts.push(`[ACTIVE AGENT SKILLS]:\n` + activeSkills.map(s => `- ${s.title}: ${s.prompt}`).join('\n'));
+  }
+  return parts.join('\n\n');
+}
+
+function renderRulesAndSkills() {
+  const rulesEl = document.getElementById('userRulesInput');
+  if (rulesEl) rulesEl.value = agStore.rules || '';
+  const grid = document.getElementById('skillsGrid');
+  if (!grid) return;
+  const enabled = new Set(agStore.enabledSkills || []);
+  grid.innerHTML = SKILLS_LIBRARY.map(s => {
+    const on = enabled.has(s.id);
+    return `<button type="button" class="skill-chip ${on ? 'on' : ''}" onclick="toggleSkill('${s.id}')">
+      <span>${on ? '✓' : '+'}</span><span>${escapeHtml(s.title)}</span>
+    </button>`;
+  }).join('');
+}
+
+async function saveUserRules(btn) {
+  const val = document.getElementById('userRulesInput').value;
+  await syncAgStore({ rules: val });
+  if (btn) {
+    const old = btn.textContent;
+    btn.textContent = '✓';
+    setTimeout(() => btn.textContent = old, 1200);
+  }
+}
+
+async function toggleSkill(skillId) {
+  const set = new Set(agStore.enabledSkills || []);
+  if (set.has(skillId)) set.delete(skillId); else set.add(skillId);
+  await syncAgStore({ enabledSkills: [...set] });
+  renderRulesAndSkills();
+}
+
+/* Artifacts System */
+async function createArtifact(title, content, kind = 'doc') {
+  const item = { id: 'art_' + Date.now(), title, content, kind, createdAt: Date.now() };
+  const next = [item, ...(agStore.artifacts || [])].slice(0, 40);
+  await syncAgStore({ artifacts: next });
+}
+
+async function saveMsgAsArtifact(msgIdx) {
+  const conv = getCurrentConv();
+  const m = conv && conv.messages[msgIdx];
+  if (!m) return;
+  const title = prompt(currentLang === 'en' ? 'Artifact title:' : 'Đặt tên cho Artifact:', conv.title || 'Artifact');
+  if (!title) return;
+  await createArtifact(title.trim(), m.content, m.isPlan ? 'plan' : 'doc');
+  openArtifactsModal();
+}
+
+function executePlanInWorkspace(msgIdx) {
+  const conv = getCurrentConv();
+  const m = conv && conv.messages[msgIdx];
+  if (!m) return;
+  switchView('workspace');
+  setAgentMode('act');
+  agentInputEl.value = (currentLang === 'en'
+    ? 'Implement this approved plan completely into project files:\n\n'
+    : 'Hãy thực thi bản kế hoạch sau và tạo đầy đủ các file trong dự án:\n\n') + m.content.slice(0, 5000);
+  sendAgentOrStop();
+}
+
+function openArtifactsModal() {
+  const body = document.getElementById('artifactsBody');
+  const list = agStore.artifacts || [];
+  if (!list.length) {
+    body.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px;">${currentLang === 'en' ? 'No artifacts yet. Type /plan in chat or click "+ Save Artifact" under any AI response!' : 'Chưa có Artifact nào. Hãy gõ lệnh /plan khi chat hoặc bấm "+ Lưu Artifact" dưới bất kỳ câu trả lời nào của AI!'}</div>`;
+  } else {
+    body.innerHTML = list.map((a, i) => `
+      <div class="docs-card" style="margin:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>${escapeHtml(a.title)} <span style="font-size:11px;color:var(--muted);font-weight:400;">• ${formatRelTime(a.createdAt)}</span></strong>
+          <div style="display:flex;gap:6px;">
+            ${a.kind === 'plan' ? `<button class="fb-btn primary" style="height:26px;font-size:11.5px;" onclick="proceedArtifactPlan(${i})">${t('proceed_btn')}</button>` : ''}
+            <button class="icon-btn sm" onclick="deleteArtifact(${i})">✕</button>
+          </div>
+        </div>
+        <div class="msg-bubble" style="font-size:12.8px;max-height:240px;overflow-y:auto;">${renderMarkdown(a.content)}</div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('artifactsModal').classList.add('open');
+}
+function closeArtifactsModal() { document.getElementById('artifactsModal').classList.remove('open'); }
+async function deleteArtifact(idx) {
+  const next = (agStore.artifacts || []).filter((_, i) => i !== idx);
+  await syncAgStore({ artifacts: next });
+  openArtifactsModal();
+}
+function proceedArtifactPlan(idx) {
+  const a = (agStore.artifacts || [])[idx];
+  if (!a) return;
+  closeArtifactsModal();
+  switchView('workspace');
+  setAgentMode('act');
+  agentInputEl.value = (currentLang === 'en' ? 'Execute this plan into workspace files:\n\n' : 'Thực thi kế hoạch sau thành các file dự án:\n\n') + a.content.slice(0, 5000);
+  sendAgentOrStop();
+}
+
+/* Slash Commands & @file Mentions */
+async function handleChatSlashCommand(raw) {
+  if (raw.startsWith('/learn ')) {
+    const rule = raw.slice(7).trim();
+    if (rule) {
+      const updated = ((agStore.rules || '').trim() ? agStore.rules.trim() + '\n' : '') + `- ${rule}`;
+      await syncAgStore({ rules: updated });
+      renderRulesAndSkills();
+      const conv = getCurrentConv();
+      conv.messages.push({ role: 'user', content: raw });
+      conv.messages.push({ role: 'assistant', model: 'MinhPhe Memory', content: currentLang === 'en' ? `✓ Saved new rule to **User Rules (AGENTS.md)**:\n> ${rule}` : `✓ Đã ghi nhớ quy tắc mới vào **User Rules (AGENTS.md)**:\n> ${rule}` });
+      renderChat();
+      saveConversations();
+    }
+    return { handled: true };
+  }
+  if (raw === '/compact') {
+    const conv = getCurrentConv();
+    if (conv && conv.messages.length > 2) {
+      const summaryPrompt = conv.messages.map(m => `${m.role}: ${(m.content || '').slice(0, 400)}`).join('\n');
+      conv.messages = [
+        { role: 'user', content: '/compact' },
+        { role: 'assistant', model: currentChatModel, content: currentLang === 'en' ? '⏳ Compacting conversation context...' : '⏳ Đang tóm tắt gọn ngữ cảnh hội thoại...' }
+      ];
+      renderChat();
+      try {
+        const resp = await fetch('/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: currentChatModel, stream: false, messages: [{ role: 'user', content: (currentLang === 'en' ? 'Summarize the key decisions, code, and context of this conversation concisely:\n\n' : 'Tóm tắt ngắn gọn các quyết định, cấu trúc code và ngữ cảnh quan trọng của cuộc hội thoại sau:\n\n') + summaryPrompt }] })
+        });
+        const txt = await resp.text();
+        let out = '';
+        for (const l of txt.split('\n')) { if (l.trim()) { try { const j = JSON.parse(l); if (j.message?.content) out += j.message.content; } catch (_) {} } }
+        conv.messages[1].content = (currentLang === 'en' ? '**Compacted Context Summary:**\n\n' : '**Bản tóm tắt ngữ cảnh (/compact):**\n\n') + (out || 'OK');
+      } catch (e) { conv.messages[1].content = 'Error: ' + e.message; }
+      renderChat();
+      saveConversations();
+    }
+    return { handled: true };
+  }
+  if (raw.startsWith('/plan ')) {
+    const goal = raw.slice(6).trim();
+    return { handled: false, isPlan: true, transformedText: (currentLang === 'en' ? '[PLAN MODE] Create a structured step-by-step Implementation Plan (architecture, files, verification) for: ' : '[CHẾ ĐỘ LẬP KẾ HOẠCH /plan] Hãy lập kế hoạch triển khai chi tiết từng bước (kiến trúc, danh sách file, kiểm thử) cho yêu cầu sau: ') + goal };
+  }
+  if (raw.startsWith('/review ')) {
+    return { handled: false, transformedText: (currentLang === 'en' ? '[CODE REVIEW] Audit for bugs, security issues, and performance/FPS optimizations: ' : '[REVIEW CODE] Kiểm tra lỗi logic, bảo mật và tối ưu hiệu năng/FPS cho: ') + raw.slice(8) };
+  }
+  if (raw.startsWith('/fix ')) {
+    return { handled: false, transformedText: (currentLang === 'en' ? '[BUG FIX] Diagnose root cause and write complete fixed code for: ' : '[SỬA LỖI /fix] Chẩn đoán nguyên nhân gốc và viết code sửa hoàn chỉnh cho: ') + raw.slice(5) };
+  }
+  if (raw.startsWith('/test ')) {
+    return { handled: false, transformedText: (currentLang === 'en' ? '[UNIT TESTS] Write comprehensive unit tests for: ' : '[VIẾT TEST /test] Viết bộ kiểm thử (Unit Test) đầy đủ cho: ') + raw.slice(6) };
+  }
+  return { handled: false };
+}
+
+async function resolveAtMentions(text) {
+  const matches = [...text.matchAll(/@([A-Za-z0-9_./\\-]+)/g)];
+  if (!matches.length) return text;
+  let extra = '';
+  for (const m of matches) {
+    const token = m[1];
+    if (token === 'codebase') {
+      if (!wsItems.length) await loadWorkspaceTree();
+      const list = wsItems.filter(i => i.type === 'file').map(i => i.path).join(', ');
+      extra += `\n\n[Workspace @codebase (${wsPath}) files]: ${list}`;
+    } else {
+      try {
+        const r = await fetch('/api/workspace/file?path=' + encodeURIComponent(token));
+        if (r.ok) {
+          const d = await r.json();
+          extra += `\n\n[Attached File @${token}]:\n\`\`\`\n${(d.content || '').slice(0, 8000)}\n\`\`\``;
+        }
+      } catch (_) {}
+    }
+  }
+  return text + extra;
+}
+
+function setupAutocomplete(inputEl, popupId) {
+  const pop = document.getElementById(popupId);
+  if (!inputEl || !pop) return;
+
+  inputEl.addEventListener('input', async () => {
+    const val = inputEl.value;
+    // Slash commands at start of input
+    if (val.startsWith('/') && !val.includes(' ') && !val.includes('\n')) {
+      const q = val.toLowerCase();
+      const items = SLASH_COMMANDS.filter(s => s.cmd.trim().startsWith(q));
+      if (!items.length) { pop.classList.remove('open'); return; }
+      pop.innerHTML = items.map(s => `<button type="button" class="ac-item" onclick="applyAcItem('${inputEl.id}','${popupId}','${s.cmd}',true)">
+        <span class="ac-cmd">${s.cmd.trim()}</span>
+        <span class="ac-desc">${currentLang === 'en' ? s.descEn : s.descVi}</span>
+      </button>`).join('');
+      pop.classList.add('open');
+      return;
+    }
+    // @file mentions anywhere at cursor word
+    const atMatch = val.slice(0, inputEl.selectionStart).match(/@([A-Za-z0-9_./\\-]*)$/);
+    if (atMatch) {
+      if (!wsItems.length) await loadWorkspaceTree();
+      const q = atMatch[1].toLowerCase();
+      const candidates = [{ path: 'codebase', desc: currentLang === 'en' ? 'Entire project tree' : 'Toàn bộ cây dự án' }]
+        .concat(wsItems.filter(i => i.type === 'file').map(i => ({ path: i.path, desc: `${Math.round((i.size || 0)/1024*10)/10} KB` })))
+        .filter(c => c.path.toLowerCase().includes(q))
+        .slice(0, 10);
+      if (!candidates.length) { pop.classList.remove('open'); return; }
+      pop.innerHTML = candidates.map(c => `<button type="button" class="ac-item" onclick="applyAcItem('${inputEl.id}','${popupId}','@${c.path.replace(/'/g,"\\'")}',false)">
+        <span class="ac-cmd">@${escapeHtml(c.path)}</span>
+        <span class="ac-desc">${escapeHtml(c.desc)}</span>
+      </button>`).join('');
+      pop.classList.add('open');
+      return;
+    }
+    pop.classList.remove('open');
+  });
+}
+
+function applyAcItem(inputId, popupId, insertVal, replaceAll) {
+  const el = document.getElementById(inputId);
+  const pop = document.getElementById(popupId);
+  if (replaceAll) {
+    el.value = insertVal;
+  } else {
+    const pos = el.selectionStart;
+    const before = el.value.slice(0, pos).replace(/@([A-Za-z0-9_./\\-]*)$/, insertVal + ' ');
+    el.value = before + el.value.slice(pos);
+  }
+  pop.classList.remove('open');
+  el.focus();
+}
+
+/* Automations Manager & Background Runner */
+function renderAutomations() {
+  const box = document.getElementById('automationsList');
+  if (!box) return;
+  const list = agStore.automations || [];
+  box.innerHTML = list.map((a, idx) => `
+    <div class="docs-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+        <div>
+          <strong style="font-size:14.2px;">${escapeHtml(a.title)}</strong>
+          <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(SHORT_MODEL_NAMES[a.model] || a.model)} ${a.lastRun ? '• ' + formatRelTime(a.lastRun) : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <select style="height:28px;font-size:11.5px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:0 6px;" onchange="setAutoInterval(${idx}, this.value)">
+            <option value="0" ${!a.intervalMin ? 'selected' : ''}>${currentLang === 'en' ? 'Manual' : 'Thủ công'}</option>
+            <option value="15" ${a.intervalMin === 15 ? 'selected' : ''}>15m</option>
+            <option value="30" ${a.intervalMin === 30 ? 'selected' : ''}>30m</option>
+            <option value="60" ${a.intervalMin === 60 ? 'selected' : ''}>60m</option>
+          </select>
+          <button class="fb-btn primary" style="height:28px;font-size:12px;" onclick="runAutomationNow(${idx}, this)">▶ ${currentLang === 'en' ? 'Run' : 'Chạy'}</button>
+          <button class="icon-btn sm" onclick="deleteAutomation(${idx})">✕</button>
+        </div>
+      </div>
+      <div style="font-size:12.5px;color:var(--text-2);margin-bottom:8px;">${escapeHtml(a.prompt)}</div>
+      ${a.lastResult ? `<details class="think-box" open><summary>${currentLang === 'en' ? 'Latest Result' : 'Kết quả gần nhất'}</summary><div class="msg-bubble" style="font-size:12.6px;margin-top:8px;">${renderMarkdown(a.lastResult)}</div></details>` : ''}
+    </div>
+  `).join('');
+}
+
+async function createNewAutomation() {
+  const title = prompt(currentLang === 'en' ? 'Automation name:' : 'Tên quy trình tự động:', 'Kiểm tra bảo mật & lỗi logic');
+  if (!title) return;
+  const p = prompt(currentLang === 'en' ? 'Prompt / instruction for AI:' : 'Yêu cầu cho AI thực hiện trên dự án:', 'Kiểm tra các file trong dự án và liệt kê ngắn gọn các rủi ro lỗi hoặc cải tiến cần làm.');
+  if (!p) return;
+  const next = [...(agStore.automations || []), { id: 'auto_' + Date.now(), title: title.trim(), prompt: p.trim(), model: currentChatModel || 'qwen2.5-coder:7b', intervalMin: 0, enabled: true, lastRun: null, lastResult: '' }];
+  await syncAgStore({ automations: next });
+  renderAutomations();
+}
+
+async function deleteAutomation(idx) {
+  const next = (agStore.automations || []).filter((_, i) => i !== idx);
+  await syncAgStore({ automations: next });
+  renderAutomations();
+}
+
+async function setAutoInterval(idx, val) {
+  const list = [...(agStore.automations || [])];
+  if (!list[idx]) return;
+  list[idx].intervalMin = Number(val) || 0;
+  await syncAgStore({ automations: list });
+}
+
+async function runAutomationNow(idx, btn) {
+  const list = [...(agStore.automations || [])];
+  const a = list[idx];
+  if (!a) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  try {
+    if (!wsItems.length) await loadWorkspaceTree();
+    const filesSummary = wsItems.filter(i => i.type === 'file').map(i => i.path).slice(0, 50).join(', ') || '(empty)';
+    const resp = await fetch('/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: a.model || 'qwen2.5-coder:7b',
+        stream: false,
+        messages: [
+          { role: 'system', content: `Project workspace: ${wsPath}\nFiles: ${filesSummary}\n${buildCustomSystemContext()}` },
+          { role: 'user', content: a.prompt }
+        ]
+      })
+    });
+    const txt = await resp.text();
+    let out = '';
+    for (const l of txt.split('\n')) { if (l.trim()) { try { const j = JSON.parse(l); if (j.message?.content) out += j.message.content; } catch (_) {} } }
+    a.lastRun = Date.now();
+    a.lastResult = out || '(No output)';
+    await syncAgStore({ automations: list });
+    renderAutomations();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '▶ ' + (currentLang === 'en' ? 'Run' : 'Chạy'); }
+  }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  (agStore.automations || []).forEach((a, idx) => {
+    if (a.intervalMin > 0 && (!a.lastRun || now - a.lastRun >= a.intervalMin * 60000)) {
+      runAutomationNow(idx, null);
+    }
+  });
+}, 60000);
+
+setupAutocomplete(chatInputEl, 'chatAcPopup');
+setupAutocomplete(agentInputEl, 'agentAcPopup');
+loadAgStoreFromServer();
 
 initTheme();
 applyLang(currentLang);

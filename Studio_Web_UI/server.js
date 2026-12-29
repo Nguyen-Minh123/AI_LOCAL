@@ -15,7 +15,53 @@ const SD_MODEL_DIR = path.join(ROOT_DIR, '04_Mo_Hinh_Tao_Hinh_Anh_Game_Web');
 const IMG_OUT_DIR = path.join(SD_MODEL_DIR, 'Output_Images');
 const HISTORY_FILE = path.join(ROOT_DIR, 'System', 'studio_conversations.json');
 const WORKSPACE_STATE_FILE = path.join(ROOT_DIR, 'System', 'workspace_state.json');
+const AG_STORE_FILE = path.join(ROOT_DIR, 'System', 'antigravity_store.json');
 const DEFAULT_PROJECTS_DIR = path.join(ROOT_DIR, 'Projects');
+
+const fileUndoStack = new Map();
+
+const DEFAULT_AG_STORE = {
+  rules: '',
+  enabledSkills: ['clean-architecture'],
+  artifacts: [],
+  automations: [
+    {
+      id: 'auto_review',
+      title: 'Review Code & Tối ưu FPS / Hiệu năng dự án',
+      prompt: 'Hãy kiểm tra danh sách file và nội dung dự án hiện tại, phát hiện bug tiềm ẩn, điểm nghẽn hiệu năng/FPS và đề xuất cải tiến ngắn gọn.',
+      model: 'qwen2.5-coder:7b',
+      intervalMin: 0,
+      enabled: true,
+      lastRun: null,
+      lastResult: ''
+    },
+    {
+      id: 'auto_todo',
+      title: 'Tổng hợp Tiến độ & Việc cần làm (Task Roadmap)',
+      prompt: 'Phân tích cấu trúc dự án hiện tại và lập danh sách Checklist các tính năng đã có + các bước tiếp theo nên phát triển.',
+      model: 'deepseek-r1:8b',
+      intervalMin: 0,
+      enabled: true,
+      lastRun: null,
+      lastResult: ''
+    }
+  ]
+};
+
+function loadAgStore() {
+  try {
+    if (fs.existsSync(AG_STORE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(AG_STORE_FILE, 'utf8'));
+      return { ...DEFAULT_AG_STORE, ...parsed };
+    }
+  } catch (_) {}
+  return JSON.parse(JSON.stringify(DEFAULT_AG_STORE));
+}
+
+function saveAgStore(data) {
+  fs.mkdirSync(path.dirname(AG_STORE_FILE), { recursive: true });
+  fs.writeFileSync(AG_STORE_FILE, JSON.stringify(data, null, 2), 'utf8');
+}
 
 if (!fs.existsSync(IMG_OUT_DIR)) fs.mkdirSync(IMG_OUT_DIR, { recursive: true });
 if (!fs.existsSync(DEFAULT_PROJECTS_DIR)) fs.mkdirSync(DEFAULT_PROJECTS_DIR, { recursive: true });
@@ -438,7 +484,45 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Native Windows Folder Picker Dialog
+  // Browse filesystem drives & subdirectories for built-in Visual Folder Picker Modal
+  if (req.method === 'GET' && pathname === '/api/fs/list') {
+    try {
+      const rawDir = (urlObj.searchParams.get('dir') || '').trim();
+      const drives = [];
+      for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
+        const drv = `${letter}:\\`;
+        try { if (fs.existsSync(drv)) drives.push(drv); } catch (_) {}
+      }
+      if (!rawDir) {
+        return sendJson(res, 200, { current: '', parent: '', drives, folders: drives.map(d => ({ name: d, path: d })) });
+      }
+      const target = path.resolve(rawDir);
+      if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
+        return sendJson(res, 404, { error: 'Thư mục không tồn tại: ' + target, drives });
+      }
+      let entries = [];
+      try { entries = fs.readdirSync(target, { withFileTypes: true }); } catch (e) {
+        return sendJson(res, 403, { error: 'Không có quyền đọc thư mục này', current: target, parent: path.dirname(target), drives, folders: [] });
+      }
+      const folders = entries
+        .filter(e => e.isDirectory() && !e.name.startsWith('$') && e.name !== 'System Volume Information')
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(e => ({ name: e.name, path: path.join(target, e.name) }));
+      const parent = path.dirname(target);
+      sendJson(res, 200, {
+        current: target,
+        parent: parent === target ? '' : parent,
+        drives,
+        folders,
+        canOpen: isSafeWorkspaceDir(target)
+      });
+    } catch (e) {
+      sendJson(res, 500, { error: e.message });
+    }
+    return;
+  }
+
+  // Native Windows Folder Picker Dialog (fallback)
   if (req.method === 'POST' && pathname === '/api/workspace/browse') {
     const psScript = `Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description = 'Chon thu muc du an cho MinhPhe studio'; $f.SelectedPath = '${workspaceState.active.replace(/'/g, "''")}'; $top = New-Object System.Windows.Forms.Form; $top.TopMost = $true; if ($f.ShowDialog($top) -eq 'OK') { Write-Output $f.SelectedPath }`;
     execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', psScript], { timeout: 60000 }, (err, stdout) => {
@@ -477,9 +561,31 @@ const server = http.createServer(async (req, res) => {
         const rel = String(body.path || '').trim();
         if (!rel) return sendJson(res, 400, { error: 'Thiếu đường dẫn tệp' });
         const full = resolveWorkspaceFile(rel);
+        const existedBefore = fs.existsSync(full) && fs.statSync(full).isFile();
+        const prevContent = existedBefore ? fs.readFileSync(full, 'utf8') : '';
+        const nextContent = String(body.content ?? '');
+
+        // Push undo snapshot
+        const stack = fileUndoStack.get(full) || [];
+        stack.push({ existed: existedBefore, content: prevContent, ts: Date.now() });
+        if (stack.length > 20) stack.shift();
+        fileUndoStack.set(full, stack);
+
         fs.mkdirSync(path.dirname(full), { recursive: true });
-        fs.writeFileSync(full, String(body.content ?? ''), 'utf8');
-        return sendJson(res, 200, { ok: true, path: rel, fullPath: full });
+        fs.writeFileSync(full, nextContent, 'utf8');
+
+        const oldLines = existedBefore ? prevContent.split('\n').length : 0;
+        const newLines = nextContent.split('\n').length;
+        return sendJson(res, 200, {
+          ok: true,
+          path: rel,
+          fullPath: full,
+          existedBefore,
+          prevContent: prevContent.slice(0, 40000),
+          linesAdded: Math.max(0, newLines - oldLines) || (nextContent !== prevContent ? newLines : 0),
+          linesRemoved: Math.max(0, oldLines - newLines),
+          canUndo: true
+        });
       }
       if (req.method === 'DELETE') {
         const rel = urlObj.searchParams.get('path') || '';
@@ -489,6 +595,74 @@ const server = http.createServer(async (req, res) => {
       }
     } catch (e) {
       return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // Workspace Undo File Edit (Antigravity Rollback)
+  if (req.method === 'POST' && pathname === '/api/workspace/undo') {
+    try {
+      const body = await readJsonBody(req);
+      const rel = String(body.path || '').trim();
+      const full = resolveWorkspaceFile(rel);
+      const stack = fileUndoStack.get(full) || [];
+      if (!stack.length) return sendJson(res, 404, { error: 'Không có lịch sử hoàn tác cho tệp này' });
+      const snap = stack.pop();
+      if (snap.existed) {
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, snap.content, 'utf8');
+      } else if (fs.existsSync(full)) {
+        fs.unlinkSync(full);
+      }
+      return sendJson(res, 200, { ok: true, path: rel, restoredExisted: snap.existed, remainingUndos: stack.length });
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // Workspace Codebase Search (Grep across active project)
+  if (req.method === 'GET' && pathname === '/api/workspace/search') {
+    try {
+      const q = (urlObj.searchParams.get('q') || '').trim();
+      if (!q) return sendJson(res, 200, { matches: [] });
+      const qLow = q.toLowerCase();
+      const tree = scanWorkspaceTree(workspaceState.active);
+      const matches = [];
+      const textExt = /\.(js|ts|jsx|tsx|html|htm|css|scss|json|md|txt|py|cs|cpp|c|h|hpp|gd|shader|hlsl|glsl|sql|dart|java|kt|xml|yaml|yml|bat|ps1)$/i;
+      for (const item of tree) {
+        if (matches.length >= 60) break;
+        if (item.type !== 'file' || item.size > 512 * 1024 || !textExt.test(item.name)) continue;
+        try {
+          const full = resolveWorkspaceFile(item.path);
+          const lines = fs.readFileSync(full, 'utf8').split('\n');
+          for (let i = 0; i < lines.length; i++) {
+            if (lines[i].toLowerCase().includes(qLow)) {
+              matches.push({ path: item.path, line: i + 1, text: lines[i].trim().slice(0, 160) });
+              if (matches.length >= 60) break;
+            }
+          }
+        } catch (_) {}
+      }
+      return sendJson(res, 200, { query: q, matches });
+    } catch (e) {
+      return sendJson(res, 500, { error: e.message });
+    }
+  }
+
+  // Antigravity Customizations Store (Rules/Memory, Skills, Artifacts, Automations)
+  if (pathname === '/api/antigravity/store') {
+    if (req.method === 'GET') {
+      return sendJson(res, 200, loadAgStore());
+    }
+    if (req.method === 'POST') {
+      try {
+        const current = loadAgStore();
+        const patch = await readJsonBody(req);
+        const merged = { ...current, ...patch };
+        saveAgStore(merged);
+        return sendJson(res, 200, { ok: true, store: merged });
+      } catch (e) {
+        return sendJson(res, 400, { error: e.message });
+      }
     }
   }
 
