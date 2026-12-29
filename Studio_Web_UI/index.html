@@ -192,7 +192,7 @@
   .brand-left { display: flex; align-items: center; gap: 10px; }
   .brand-emblem { width: 30px; height: 30px; flex-shrink: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.35)); }
   .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; color: var(--text); }
-  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
   .status-dot.off { background: var(--red); }
 
   /* Segmented 4-Icon Workspace Rail */
@@ -1162,6 +1162,7 @@ const I18N = {
     copy_tip: 'Sao chép',
     dl_file_tip: 'Tải file',
     preview_empty: 'Bấm nút <b>▶</b> trên bất kỳ khung code HTML / Game 2D nào để chạy thử tại đây.',
+    status_ready: 'Sẵn sàng (Cục bộ)',
     status_starting: 'Đang khởi động Ollama...',
     grp_coding: 'Lập trình (Web • App • Game)',
     grp_reasoning: 'Phân tích & Suy luận',
@@ -1271,6 +1272,7 @@ const I18N = {
     copy_tip: 'Copy',
     dl_file_tip: 'Download file',
     preview_empty: 'Click <b>▶</b> on any HTML / 2D Canvas Game code block to run it live here.',
+    status_ready: 'Ready (Local)',
     status_starting: 'Starting Ollama...',
     grp_coding: 'Coding (Web • App • Game)',
     grp_reasoning: 'Reasoning & Analysis',
@@ -1619,7 +1621,7 @@ async function refreshStatus() {
     const dot = document.getElementById('statusDot');
     if (data.ollamaOnline) {
       dot.classList.remove('off');
-      dot.setAttribute('data-tip', `Offline • ${data.installed.length} models`);
+      dot.setAttribute('data-tip', `${t('status_ready')} • ${data.installed.length} ${currentLang === 'en' ? 'models' : 'mô hình'}`);
     } else {
       dot.classList.add('off');
       dot.setAttribute('data-tip', t('status_starting'));
