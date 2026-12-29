@@ -162,6 +162,13 @@
   .icon-btn.sm svg { width: 14px; height: 14px; }
   .icon-btn.accent-solid { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
   .icon-btn.accent-solid:hover { opacity: 0.86; background: var(--accent); color: var(--accent-fg); }
+  .lang-btn {
+    height: 32px; min-width: 34px; padding: 0 7px; border-radius: 8px;
+    border: 1px solid var(--border); background: transparent; color: var(--text-2);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.4px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; transition: 0.14s;
+  }
+  .lang-btn:hover { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
 
   /* Sidebar */
   .sidebar {
@@ -619,16 +626,16 @@
 
   <!-- 4-Icon Segmented Workspace Switcher -->
   <nav class="mode-rail">
-    <button class="mode-btn active" onclick="switchView('chat', this)" data-tip="Chat & Chạy thử" data-tip-pos="bottom">
+    <button class="mode-btn active" onclick="switchView('chat', this)" data-i18n-tip="nav_chat" data-tip="Chat & Chạy thử" data-tip-pos="bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
     </button>
-    <button class="mode-btn" onclick="switchView('workspace', this)" data-tip="Workspace Agent (Dự án)" data-tip-pos="bottom">
+    <button class="mode-btn" onclick="switchView('workspace', this)" data-i18n-tip="nav_workspace" data-tip="Workspace Agent (Dự án)" data-tip-pos="bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
     </button>
-    <button class="mode-btn" onclick="switchView('image', this)" data-tip="Xưởng vẽ AI" data-tip-pos="bottom">
+    <button class="mode-btn" onclick="switchView('image', this)" data-i18n-tip="nav_image" data-tip="Xưởng vẽ AI" data-tip-pos="bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
     </button>
-    <button class="mode-btn" onclick="switchView('vscode', this)" data-tip="VS Code & API" data-tip-pos="bottom">
+    <button class="mode-btn" onclick="switchView('vscode', this)" data-i18n-tip="nav_vscode" data-tip="VS Code & API" data-tip-pos="bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
     </button>
   </nav>
@@ -636,9 +643,9 @@
   <div class="conv-tools">
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input id="convSearch" class="search-input" type="text" placeholder="Tìm..." oninput="renderConvList()" />
+      <input id="convSearch" class="search-input" type="text" data-i18n-ph="search_ph" placeholder="Tìm..." oninput="renderConvList()" />
     </div>
-    <button class="icon-btn bordered" onclick="newConversation()" data-tip="Hội thoại mới" data-tip-pos="left">
+    <button class="icon-btn bordered" onclick="newConversation()" data-i18n-tip="new_chat" data-tip="Hội thoại mới" data-tip-pos="left">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
     </button>
   </div>
@@ -661,7 +668,7 @@
     </div>
     <div class="gpu-foot">
       <span id="loadedModelText" class="loaded-pill">VRAM trống</span>
-      <button class="icon-btn sm" onclick="freeVram()" data-tip="Xả VRAM RTX 5060" data-tip-pos="left">
+      <button class="icon-btn sm" onclick="freeVram()" data-i18n-tip="free_vram" data-tip="Xả VRAM RTX 5060" data-tip-pos="left">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
       </button>
     </div>
@@ -672,7 +679,7 @@
   <!-- Ultra-Clean Icon-First Topbar -->
   <header class="topbar">
     <div class="topbar-left">
-      <button class="icon-btn" onclick="toggleSidebar()" data-tip="Ẩn / Hiện thanh bên" data-tip-pos="bottom">
+      <button class="icon-btn" onclick="toggleSidebar()" data-i18n-tip="toggle_sidebar" data-tip="Ẩn / Hiện thanh bên" data-tip-pos="bottom">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
       </button>
       <span id="speedBadge" class="speed-pill">
@@ -681,12 +688,13 @@
       </span>
     </div>
     <div class="topbar-right">
-      <button id="togglePreviewBtn" class="icon-btn" onclick="togglePreviewPane()" data-tip="Khung chạy thử HTML / Game 2D" data-tip-pos="bottom">
+      <button id="togglePreviewBtn" class="icon-btn" onclick="togglePreviewPane()" data-i18n-tip="preview_btn" data-tip="Khung chạy thử HTML / Game 2D" data-tip-pos="bottom">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/><polygon points="15 9 19 12 15 15 15 9" fill="currentColor" stroke="none"/></svg>
       </button>
-      <button class="icon-btn" onclick="exportMarkdown()" data-tip="Xuất hội thoại (.MD)" data-tip-pos="bottom">
+      <button class="icon-btn" onclick="exportMarkdown()" data-i18n-tip="export_md" data-tip="Xuất hội thoại (.MD)" data-tip-pos="bottom">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </button>
+      <button id="langBtn" class="lang-btn" onclick="toggleLang()" data-tip="Switch to English" data-tip-pos="bottom">VI</button>
       <button id="themeBtn" class="icon-btn" onclick="toggleTheme()" data-tip="Chuyển Sáng / Tối" data-tip-pos="left"></button>
     </div>
   </header>
@@ -701,21 +709,21 @@
           <div class="composer-card">
             <div id="imgPreviewBar" class="img-preview-bar">
               <img id="imgPreviewThumb" src="" alt="preview" />
-              <span style="flex:1;font-size:12px;color:var(--text-2);">Ảnh đính kèm • Vision</span>
-              <button class="icon-btn sm" onclick="clearAttachedImage()" data-tip="Xóa ảnh">
+              <span style="flex:1;font-size:12px;color:var(--text-2);" data-i18n="attached_img_label">Ảnh đính kèm • Vision</span>
+              <button class="icon-btn sm" onclick="clearAttachedImage()" data-i18n-tip="remove_img" data-tip="Xóa ảnh">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
-            <textarea id="chatInput" placeholder="Nhập yêu cầu lập trình, phân tích hoặc dán ảnh (Ctrl+V)..."></textarea>
+            <textarea id="chatInput" data-i18n-ph="chat_ph" placeholder="Nhập yêu cầu lập trình, phân tích hoặc dán ảnh (Ctrl+V)..."></textarea>
             <div class="composer-bar">
               <div class="composer-left">
                 <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
-                <button class="icon-btn" onclick="document.getElementById('fileInput').click()" data-tip="Đính kèm ảnh UI / Lỗi (Ctrl+V)">
+                <button class="icon-btn" onclick="document.getElementById('fileInput').click()" data-i18n-tip="attach_img" data-tip="Đính kèm ảnh UI / Lỗi (Ctrl+V)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                 </button>
-                <select id="modelSelect" class="model-pill" onchange="onModelChange()" title="Chọn mô hình AI"></select>
+                <select id="modelSelect" class="model-pill" onchange="onModelChange()" title="Model"></select>
               </div>
-              <button id="sendBtn" class="send-circle" onclick="sendOrStop()" data-tip="Gửi (Enter)" data-tip-pos="left">
+              <button id="sendBtn" class="send-circle" onclick="sendOrStop()" data-i18n-tip="send_tip" data-tip="Gửi (Enter)" data-tip-pos="left">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
               </button>
             </div>
@@ -731,19 +739,19 @@
             Preview
           </div>
           <div style="display:flex;gap:3px;">
-            <button id="vpDesktopBtn" class="icon-btn sm active" onclick="setPreviewViewport('desktop')" data-tip="Máy tính" data-tip-pos="bottom">
+            <button id="vpDesktopBtn" class="icon-btn sm active" onclick="setPreviewViewport('desktop')" data-i18n-tip="vp_desktop" data-tip="Máy tính" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             </button>
-            <button id="vpMobileBtn" class="icon-btn sm" onclick="setPreviewViewport('mobile')" data-tip="Di động (390px)" data-tip-pos="bottom">
+            <button id="vpMobileBtn" class="icon-btn sm" onclick="setPreviewViewport('mobile')" data-i18n-tip="vp_mobile" data-tip="Di động (390px)" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
             </button>
-            <button class="icon-btn sm" onclick="reloadPreview()" data-tip="Chạy lại" data-tip-pos="bottom">
+            <button class="icon-btn sm" onclick="reloadPreview()" data-i18n-tip="reload" data-tip="Chạy lại" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
-            <button class="icon-btn sm" onclick="downloadPreviewHtml()" data-tip="Tải .HTML" data-tip-pos="bottom">
+            <button class="icon-btn sm" onclick="downloadPreviewHtml()" data-i18n-tip="dl_html" data-tip="Tải .HTML" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </button>
-            <button class="icon-btn sm" onclick="togglePreviewPane(false)" data-tip="Đóng" data-tip-pos="left">
+            <button class="icon-btn sm" onclick="togglePreviewPane(false)" data-i18n-tip="close" data-tip="Đóng" data-tip-pos="left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
@@ -761,18 +769,18 @@
       <!-- Explorer -->
       <div class="ws-explorer">
         <div class="ws-head">
-          <span id="wsFolderTitle" class="ws-folder-name" title="Thư mục dự án">Projects</span>
+          <span id="wsFolderTitle" class="ws-folder-name" title="Workspace">Projects</span>
           <div style="display:flex;gap:2px;">
-            <button class="icon-btn sm" onclick="browseWorkspace()" data-tip="Mở thư mục dự án" data-tip-pos="bottom">
+            <button class="icon-btn sm" onclick="browseWorkspace()" data-i18n-tip="ws_browse" data-tip="Mở thư mục dự án" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
             </button>
-            <button class="icon-btn sm" onclick="createNewProject()" data-tip="Tạo dự án mới" data-tip-pos="bottom">
+            <button class="icon-btn sm" onclick="createNewProject()" data-i18n-tip="ws_new_proj" data-tip="Tạo dự án mới" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
             </button>
-            <button class="icon-btn sm" onclick="createNewFile()" data-tip="Tạo file mới" data-tip-pos="bottom">
+            <button class="icon-btn sm" onclick="createNewFile()" data-i18n-tip="ws_new_file" data-tip="Tạo file mới" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
             </button>
-            <button class="icon-btn sm" onclick="loadWorkspaceTree()" data-tip="Làm mới" data-tip-pos="left">
+            <button class="icon-btn sm" onclick="loadWorkspaceTree()" data-i18n-tip="refresh" data-tip="Làm mới" data-tip-pos="left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
           </div>
@@ -783,29 +791,29 @@
       <!-- Center Code Editor + Terminal -->
       <div class="ws-center">
         <div class="ws-head">
-          <span id="wsActiveFile" style="font-family:Consolas,monospace;font-size:12.2px;color:var(--text-2);">Chưa mở file</span>
+          <span id="wsActiveFile" style="font-family:Consolas,monospace;font-size:12.2px;color:var(--text-2);" data-i18n="no_file_open">Chưa mở file</span>
           <div style="display:flex;gap:4px;">
-            <button class="icon-btn sm" onclick="saveCurrentFile()" data-tip="Lưu (Ctrl+S)" data-tip-pos="bottom">
+            <button class="icon-btn sm" onclick="saveCurrentFile()" data-i18n-tip="ws_save" data-tip="Lưu (Ctrl+S)" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
             </button>
-            <button id="wsRunBtn" class="icon-btn sm accent-solid" onclick="toggleWorkspacePreview()" data-tip="Chạy thử dự án Web / Game 2D" data-tip-pos="bottom">
+            <button id="wsRunBtn" class="icon-btn sm accent-solid" onclick="toggleWorkspacePreview()" data-i18n-tip="ws_run_proj" data-tip="Chạy thử dự án Web / Game 2D" data-tip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             </button>
-            <button id="wsTermToggleBtn" class="icon-btn sm active" onclick="toggleWsTerminal()" data-tip="Bật / Tắt Terminal" data-tip-pos="left">
+            <button id="wsTermToggleBtn" class="icon-btn sm active" onclick="toggleWsTerminal()" data-i18n-tip="ws_toggle_term" data-tip="Bật / Tắt Terminal" data-tip-pos="left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
             </button>
           </div>
         </div>
         <div class="ws-editor-wrap">
-          <textarea id="wsEditor" spellcheck="false" placeholder="Chọn một file bên trái hoặc yêu cầu AI Agent bên phải tự tạo dự án..."></textarea>
+          <textarea id="wsEditor" spellcheck="false" data-i18n-ph="ws_editor_ph" placeholder="Chọn một file bên trái hoặc yêu cầu AI Agent bên phải tự tạo dự án..."></textarea>
           <div id="wsPreviewOverlay" class="ws-preview-overlay">
             <div class="ws-head">
-              <span id="wsPreviewPath" style="font-size:12px;font-weight:600;color:var(--text-2);">Chạy thử dự án cục bộ</span>
+              <span id="wsPreviewPath" style="font-size:12px;font-weight:600;color:var(--text-2);" data-i18n="ws_live_title">Chạy thử dự án cục bộ</span>
               <div style="display:flex;gap:4px;">
-                <button class="icon-btn sm" onclick="reloadWsPreview()" data-tip="Tải lại" data-tip-pos="bottom">
+                <button class="icon-btn sm" onclick="reloadWsPreview()" data-i18n-tip="reload" data-tip="Tải lại" data-tip-pos="bottom">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                 </button>
-                <button class="icon-btn sm" onclick="toggleWorkspacePreview(false)" data-tip="Quay lại code" data-tip-pos="left">
+                <button class="icon-btn sm" onclick="toggleWorkspacePreview(false)" data-i18n-tip="back_to_code" data-tip="Quay lại code" data-tip-pos="left">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
               </div>
@@ -814,10 +822,10 @@
           </div>
         </div>
         <div id="wsTerminal" class="ws-terminal">
-          <div id="wsTermOut" class="ws-term-out">MinhPhe studio Terminal (PowerShell) • Sẵn sàng chạy lệnh trong thư mục dự án.</div>
+          <div id="wsTermOut" class="ws-term-out">MinhPhe studio Terminal (PowerShell)</div>
           <div class="ws-term-in-row">
             <span style="font-family:Consolas,monospace;font-size:12px;color:var(--muted);">PS&gt;</span>
-            <input id="wsTermIn" class="ws-term-in" type="text" placeholder="Gõ lệnh (VD: node main.js, python app.py, dir) rồi nhấn Enter..." />
+            <input id="wsTermIn" class="ws-term-in" type="text" data-i18n-ph="ws_term_ph" placeholder="Gõ lệnh (VD: node main.js, python app.py, dir) rồi nhấn Enter..." />
           </div>
         </div>
       </div>
@@ -825,30 +833,23 @@
       <!-- Right Pane: AI Coding Agent (Auto-creates & edits project files) -->
       <div class="ws-agent">
         <div class="ws-head">
-          <select id="agentModelSelect" class="model-pill" style="height:26px;font-size:11.8px;max-width:190px;" title="Chọn mô hình Agent"></select>
+          <select id="agentModelSelect" class="model-pill" style="height:26px;font-size:11.8px;max-width:190px;" title="Agent Model"></select>
           <div style="display:flex;align-items:center;gap:6px;">
-            <label style="display:flex;align-items:center;gap:4px;font-size:11.2px;color:var(--muted);cursor:pointer;" title="Tự động ghi file AI viết vào thư mục dự án">
+            <label style="display:flex;align-items:center;gap:4px;font-size:11.2px;color:var(--muted);cursor:pointer;" data-i18n-tip="agent_auto_tip" data-tip="Tự động ghi file AI tạo vào dự án" data-tip-pos="bottom">
               <input id="agentAutoApply" type="checkbox" checked style="cursor:pointer;" />
               Auto
             </label>
-            <button class="icon-btn sm" onclick="clearAgentChat()" data-tip="Xóa phiên Agent" data-tip-pos="left">
+            <button class="icon-btn sm" onclick="clearAgentChat()" data-i18n-tip="agent_clear" data-tip="Xóa phiên Agent" data-tip-pos="left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
             </button>
           </div>
         </div>
-        <div id="wsAgentScroll" class="ws-agent-scroll">
-          <div style="margin:auto;text-align:center;color:var(--muted);font-size:12.5px;padding:16px;line-height:1.6;">
-            <img src="/logo.svg?v=2" style="width:36px;height:36px;margin-bottom:8px;" alt="Agent" /><br/>
-            <strong style="color:var(--text);">MinhPhe Agent</strong><br/>
-            Tự động đọc cây file, tạo mới &amp; chỉnh sửa mã nguồn trong thư mục dự án.<br/>
-            <span style="font-size:11.5px;">VD: "Tạo game Flappy Bird hoàn chỉnh gồm index.html, style.css, game.js"</span>
-          </div>
-        </div>
+        <div id="wsAgentScroll" class="ws-agent-scroll"></div>
         <div class="ws-agent-composer">
           <div class="ws-agent-box">
-            <textarea id="agentInput" placeholder="Giao việc cho Agent (tạo dự án, thêm tính năng, sửa bug file đang mở)..."></textarea>
+            <textarea id="agentInput" data-i18n-ph="agent_ph" placeholder="Giao việc cho Agent (tạo dự án, thêm tính năng, sửa bug file đang mở)..."></textarea>
             <div style="display:flex;justify-content:flex-end;margin-top:4px;">
-              <button id="agentSendBtn" class="send-circle" onclick="sendAgentOrStop()" data-tip="Chạy Agent (Enter)" data-tip-pos="left">
+              <button id="agentSendBtn" class="send-circle" onclick="sendAgentOrStop()" data-i18n-tip="agent_send" data-tip="Chạy Agent (Enter)" data-tip-pos="left">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
               </button>
             </div>
@@ -863,21 +864,21 @@
     <div class="studio-grid">
       <div class="studio-controls">
         <div class="field">
-          <label>Mẫu nhanh (Game • Icon • Texture • Web)</label>
+          <label data-i18n="img_presets_label">Mẫu nhanh (Game • Icon • Texture • Web)</label>
           <div class="preset-rail">
-            <button class="preset-ico-btn" onclick="applyImgPreset('sprite2d')" data-tip="Sprite Game 2D">
+            <button class="preset-ico-btn" onclick="applyImgPreset('sprite2d')" data-i18n-tip="preset_sprite" data-tip="Sprite Game 2D">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="3"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>
             </button>
-            <button class="preset-ico-btn" onclick="applyImgPreset('rpgicon')" data-tip="Icon Vật phẩm RPG">
+            <button class="preset-ico-btn" onclick="applyImgPreset('rpgicon')" data-i18n-tip="preset_rpg" data-tip="Icon Vật phẩm RPG">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             </button>
-            <button class="preset-ico-btn" onclick="applyImgPreset('texture3d')" data-tip="Texture 3D Không viền">
+            <button class="preset-ico-btn" onclick="applyImgPreset('texture3d')" data-i18n-tip="preset_tex" data-tip="Texture 3D Không viền">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
             </button>
-            <button class="preset-ico-btn" onclick="applyImgPreset('appicon')" data-tip="Icon Mobile App">
+            <button class="preset-ico-btn" onclick="applyImgPreset('appicon')" data-i18n-tip="preset_app" data-tip="Icon Mobile App">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
             </button>
-            <button class="preset-ico-btn" onclick="applyImgPreset('webhero')" data-tip="Banner Website">
+            <button class="preset-ico-btn" onclick="applyImgPreset('webhero')" data-i18n-tip="preset_web" data-tip="Banner Website">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="9" x2="22" y2="9"/></svg>
             </button>
           </div>
@@ -886,11 +887,11 @@
         <div class="field">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
             <label style="margin:0;">Prompt</label>
-            <button id="translatePromptBtn" class="icon-btn sm bordered" onclick="translatePromptToEnglish()" data-tip="Dịch Tiếng Việt → Prompt Anh" data-tip-pos="left">
+            <button id="translatePromptBtn" class="icon-btn sm bordered" onclick="translatePromptToEnglish()" data-i18n-tip="translate_prompt" data-tip="Dịch Tiếng Việt → Prompt Anh" data-tip-pos="left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
             </button>
           </div>
-          <textarea id="imgPrompt" rows="4" placeholder="Mô tả hình ảnh (gõ tiếng Việt rồi bấm nút Dịch góc trên)..."></textarea>
+          <textarea id="imgPrompt" rows="4" data-i18n-ph="img_prompt_ph" placeholder="Mô tả hình ảnh (gõ tiếng Việt rồi bấm nút Dịch góc trên)..."></textarea>
         </div>
 
         <div class="field">
@@ -928,7 +929,7 @@
 
         <button id="genImgBtn" class="btn-generate" onclick="generateImage()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 19l-1.9-6.4L4 10.7l6.1-1.9L12 3z"/></svg>
-          <span>Tạo ảnh</span>
+          <span data-i18n="gen_img_btn">Tạo ảnh</span>
         </button>
         <div id="imgStatusMsg" style="font-size:11.8px;color:var(--accent);text-align:center;"></div>
       </div>
@@ -936,7 +937,7 @@
       <div class="studio-gallery">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:14px;color:var(--text-2);">Output_Images</strong>
-          <button class="icon-btn bordered" onclick="loadImages()" data-tip="Làm mới thư viện" data-tip-pos="left">
+          <button class="icon-btn bordered" onclick="loadImages()" data-i18n-tip="refresh_gallery" data-tip="Làm mới thư viện" data-tip-pos="left">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
           </button>
         </div>
@@ -1016,36 +1017,271 @@ let attachedImageDataUrl = null;
 let lastPreviewHtml = '';
 let vsCodeRawJson = '';
 
-const STARTERS = [
-  {
-    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="6" width="20" height="12" rx="3"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>`,
-    title: 'Mini-Game 2D HTML5 Canvas',
-    sub: 'Tạo game bắn tàu chơi trực tiếp trong khung Preview',
-    model: 'coder-game-2d3d:7b',
-    prompt: 'Hãy viết một mini-game 2D bắn tàu không gian (Space Shooter) hoàn chỉnh trong DUY NHẤT 1 file HTML (gồm HTML, CSS, JavaScript Canvas), có điều khiển bằng bàn phím mũi tên/WASD, điểm số, hiệu ứng hạt nổ và nút chơi lại để tôi bấm Chạy thử ngay.'
+let currentLang = localStorage.getItem('minhphe_lang') || 'vi';
+
+const I18N = {
+  vi: {
+    nav_chat: 'Chat & Chạy thử',
+    nav_workspace: 'Workspace Agent (Dự án)',
+    nav_image: 'Xưởng vẽ AI',
+    nav_vscode: 'VS Code & API',
+    search_ph: 'Tìm...',
+    new_chat: 'Hội thoại mới',
+    free_vram: 'Xả VRAM RTX 5060',
+    vram_idle: 'VRAM trống',
+    toggle_sidebar: 'Ẩn / Hiện thanh bên',
+    preview_btn: 'Khung chạy thử HTML / Game 2D',
+    export_md: 'Xuất hội thoại (.MD)',
+    theme_light: 'Chế độ Sáng',
+    theme_dark: 'Chế độ Tối',
+    lang_tip: 'Switch to English',
+    attached_img_label: 'Ảnh đính kèm • Vision',
+    remove_img: 'Xóa ảnh',
+    chat_ph: 'Nhập yêu cầu lập trình, phân tích hoặc dán ảnh (Ctrl+V)...',
+    attach_img: 'Đính kèm ảnh UI / Lỗi (Ctrl+V)',
+    send_tip: 'Gửi (Enter)',
+    stop_tip: 'Dừng',
+    vp_desktop: 'Máy tính',
+    vp_mobile: 'Di động (390px)',
+    reload: 'Chạy lại',
+    dl_html: 'Tải .HTML',
+    close: 'Đóng',
+    run_preview_tip: 'Chạy thử trực tiếp',
+    copy_tip: 'Sao chép',
+    dl_file_tip: 'Tải file',
+    preview_empty: 'Bấm nút <b>▶</b> trên bất kỳ khung code HTML / Game 2D nào để chạy thử tại đây.',
+    status_starting: 'Đang khởi động Ollama...',
+    grp_coding: 'Lập trình (Web • App • Game)',
+    grp_reasoning: 'Phân tích & Suy luận',
+    grp_vision: 'Đọc ảnh UI/Lỗi & Đa năng',
+    grp_rag: 'Autocomplete',
+    new_conv_title: 'Mới',
+    del_tip: 'Xóa',
+    reasoning_lbl: 'Suy luận',
+    attached_fallback: '(Ảnh đính kèm)',
+    err_prefix: 'Lỗi',
+    conn_err: 'Lỗi kết nối',
+    user_md_lbl: 'Bạn',
+    ws_browse: 'Mở thư mục dự án',
+    ws_new_proj: 'Tạo dự án mới',
+    ws_new_file: 'Tạo file mới',
+    refresh: 'Làm mới',
+    no_file_open: 'Chưa mở file',
+    ws_save: 'Lưu (Ctrl+S)',
+    ws_run_proj: 'Chạy thử dự án Web / Game 2D',
+    ws_toggle_term: 'Bật / Tắt Terminal',
+    ws_editor_ph: 'Chọn một file bên trái hoặc yêu cầu AI Agent bên phải tự tạo dự án...',
+    ws_live_title: 'Chạy thử dự án cục bộ',
+    back_to_code: 'Quay lại code',
+    ws_term_ph: 'Gõ lệnh (VD: node main.js, python app.py, dir) rồi nhấn Enter...',
+    agent_auto_tip: 'Tự động ghi file AI tạo vào dự án',
+    agent_clear: 'Xóa phiên Agent',
+    agent_ph: 'Giao việc cho Agent (tạo dự án, thêm tính năng, sửa bug file đang mở)...',
+    agent_send: 'Chạy Agent (Enter)',
+    agent_welcome: 'Tự động đọc cây file, tạo mới &amp; chỉnh sửa mã nguồn trong thư mục dự án.',
+    agent_example: 'VD: "Tạo game Flappy Bird hoàn chỉnh gồm index.html, style.css, game.js"',
+    ws_empty_tree: 'Thư mục đang trống.<br/>Bấm <b>+</b> tạo file hoặc giao việc cho <b>MinhPhe Agent</b> bên phải!',
+    prompt_new_proj: 'Nhập tên thư mục dự án mới (sẽ tạo trong D:\\AI_Models\\Projects\\):',
+    prompt_new_file: 'Nhập tên file mới (VD: index.html hoặc src/game.js):',
+    confirm_del_file: 'Xóa tệp',
+    open_file_err: 'Không mở được file',
+    agent_write_tip: 'Ghi / Mở file',
+    agent_run_cmd_tip: 'Chạy lệnh',
+    agent_processed: 'Đã xử lý tệp dự án:',
+    img_presets_label: 'Mẫu nhanh (Game • Icon • Texture • Web)',
+    preset_sprite: 'Sprite Game 2D',
+    preset_rpg: 'Icon Vật phẩm RPG',
+    preset_tex: 'Texture 3D Không viền',
+    preset_app: 'Icon Mobile App',
+    preset_web: 'Banner Website',
+    translate_prompt: 'Dịch Tiếng Việt → Prompt Anh',
+    img_prompt_ph: 'Mô tả hình ảnh (gõ tiếng Việt rồi bấm nút Dịch góc trên)...',
+    gen_img_btn: 'Tạo ảnh',
+    refresh_gallery: 'Làm mới thư viện',
+    img_rendering: 'RTX 5060 đang vẽ (~4s)...',
+    img_done: 'Xong',
+    img_empty: 'Chưa có ảnh.',
+    dl_png: 'Tải PNG',
+    starters: [
+      {
+        title: 'Mini-Game 2D HTML5 Canvas',
+        sub: 'Tạo game bắn tàu chơi trực tiếp trong khung Preview',
+        model: 'coder-game-2d3d:7b',
+        prompt: 'Hãy viết một mini-game 2D bắn tàu không gian (Space Shooter) hoàn chỉnh trong DUY NHẤT 1 file HTML (gồm HTML, CSS, JavaScript Canvas), có điều khiển bằng bàn phím mũi tên/WASD, điểm số, hiệu ứng hạt nổ và nút chơi lại để tôi bấm Chạy thử ngay.'
+      },
+      {
+        title: 'Kiến trúc Game 3D Unity / Godot',
+        sub: 'State Machine tối ưu FPS & không rác GC',
+        model: 'coder-game-2d3d:7b',
+        prompt: 'Thiết kế kiến trúc thư mục chuẩn và viết hệ thống State Machine (Idle, Move, Jump, Attack) tối ưu FPS cho nhân vật Game 3D trên Unity (C#), tránh cấp phát rác GC trong Update().'
+      },
+      {
+        title: 'Giao diện Dashboard Web',
+        sub: 'HTML + CSS + JS thuần chạy thử ngay',
+        model: 'coder-web-app:7b',
+        prompt: 'Hãy thiết kế một trang Dashboard quản lý dự án hiện đại, đẹp mắt trong 1 file HTML hoàn chỉnh (tự viết CSS & JS thuần không dùng CDN) để tôi bấm Chạy thử xem ngay giao diện.'
+      },
+      {
+        title: 'Suy luận & Thuật toán A*',
+        sub: 'Phân tích từng bước bằng DeepSeek-R1 8B',
+        model: 'deepseek-r1:8b',
+        prompt: 'Phân tích chi tiết từng bước và cài đặt thuật toán tìm đường A* (A-Star Pathfinding) tối ưu cho bản đồ lưới 500×500 trong game chiến thuật thời gian thực.'
+      }
+    ]
   },
-  {
-    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`,
-    title: 'Kiến trúc Game 3D Unity / Godot',
-    sub: 'State Machine tối ưu FPS & không rác GC',
-    model: 'coder-game-2d3d:7b',
-    prompt: 'Thiết kế kiến trúc thư mục chuẩn và viết hệ thống State Machine (Idle, Move, Jump, Attack) tối ưu FPS cho nhân vật Game 3D trên Unity (C#), tránh cấp phát rác GC trong Update().'
-  },
-  {
-    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>`,
-    title: 'Giao diện Dashboard Web',
-    sub: 'HTML + CSS + JS thuần chạy thử ngay',
-    model: 'coder-web-app:7b',
-    prompt: 'Hãy thiết kế một trang Dashboard quản lý dự án hiện đại, đẹp mắt trong 1 file HTML hoàn chỉnh (tự viết CSS & JS thuần không dùng CDN) để tôi bấm Chạy thử xem ngay giao diện.'
-  },
-  {
-    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
-    title: 'Suy luận & Thuật toán A*',
-    sub: 'Phân tích từng bước bằng DeepSeek-R1 8B',
-    model: 'deepseek-r1:8b',
-    prompt: 'Phân tích chi tiết từng bước và cài đặt thuật toán tìm đường A* (A-Star Pathfinding) tối ưu cho bản đồ lưới 500×500 trong game chiến thuật thời gian thực.'
+  en: {
+    nav_chat: 'Chat & Live Preview',
+    nav_workspace: 'Workspace Agent (Projects)',
+    nav_image: 'AI Image Studio',
+    nav_vscode: 'VS Code & Local API',
+    search_ph: 'Search...',
+    new_chat: 'New chat',
+    free_vram: 'Free RTX 5060 VRAM',
+    vram_idle: 'VRAM idle',
+    toggle_sidebar: 'Toggle sidebar',
+    preview_btn: 'HTML / 2D Game Live Preview',
+    export_md: 'Export chat (.MD)',
+    theme_light: 'Light mode',
+    theme_dark: 'Dark mode',
+    lang_tip: 'Chuyển sang Tiếng Việt',
+    attached_img_label: 'Image attached • Vision',
+    remove_img: 'Remove image',
+    chat_ph: 'Ask coding, analysis, game dev, or paste screenshot (Ctrl+V)...',
+    attach_img: 'Attach UI / Error screenshot (Ctrl+V)',
+    send_tip: 'Send (Enter)',
+    stop_tip: 'Stop',
+    vp_desktop: 'Desktop',
+    vp_mobile: 'Mobile (390px)',
+    reload: 'Reload',
+    dl_html: 'Download .HTML',
+    close: 'Close',
+    run_preview_tip: 'Run live preview',
+    copy_tip: 'Copy',
+    dl_file_tip: 'Download file',
+    preview_empty: 'Click <b>▶</b> on any HTML / 2D Canvas Game code block to run it live here.',
+    status_starting: 'Starting Ollama...',
+    grp_coding: 'Coding (Web • App • Game)',
+    grp_reasoning: 'Reasoning & Analysis',
+    grp_vision: 'Vision & General',
+    grp_rag: 'Autocomplete',
+    new_conv_title: 'New',
+    del_tip: 'Delete',
+    reasoning_lbl: 'Thinking',
+    attached_fallback: '(Attached image)',
+    err_prefix: 'Error',
+    conn_err: 'Connection error',
+    user_md_lbl: 'You',
+    ws_browse: 'Open project folder',
+    ws_new_proj: 'Create new project',
+    ws_new_file: 'Create new file',
+    refresh: 'Refresh',
+    no_file_open: 'No file open',
+    ws_save: 'Save (Ctrl+S)',
+    ws_run_proj: 'Run Web / 2D Game project',
+    ws_toggle_term: 'Toggle Terminal',
+    ws_editor_ph: 'Pick a file on the left or ask MinhPhe Agent on the right to build your project...',
+    ws_live_title: 'Local Project Preview',
+    back_to_code: 'Back to code',
+    ws_term_ph: 'Run command (e.g. node main.js, python app.py, dir) and press Enter...',
+    agent_auto_tip: 'Auto-apply generated files to workspace',
+    agent_clear: 'Clear Agent session',
+    agent_ph: 'Assign a task (create project, add feature, fix bug in open file)...',
+    agent_send: 'Run Agent (Enter)',
+    agent_welcome: 'Automatically reads your project tree, creates &amp; edits files in your workspace.',
+    agent_example: 'e.g. "Build a complete Flappy Bird game with index.html, style.css, game.js"',
+    ws_empty_tree: 'Folder is empty.<br/>Click <b>+</b> to add a file or ask <b>MinhPhe Agent</b> on the right!',
+    prompt_new_proj: 'Enter new project folder name (created in D:\\AI_Models\\Projects\\):',
+    prompt_new_file: 'Enter new file path (e.g. index.html or src/game.js):',
+    confirm_del_file: 'Delete file',
+    open_file_err: 'Failed to open file',
+    agent_write_tip: 'Write / Open file',
+    agent_run_cmd_tip: 'Run command',
+    agent_processed: 'Updated workspace files:',
+    img_presets_label: 'Quick Presets (Game • Icon • Texture • Web)',
+    preset_sprite: '2D Game Sprite',
+    preset_rpg: 'RPG Item Icon',
+    preset_tex: 'Seamless 3D Texture',
+    preset_app: 'Mobile App Icon',
+    preset_web: 'Website Banner',
+    translate_prompt: 'Optimize / Translate to English Prompt',
+    img_prompt_ph: 'Describe your image (or click Translate/Optimize icon above)...',
+    gen_img_btn: 'Generate',
+    refresh_gallery: 'Refresh gallery',
+    img_rendering: 'RTX 5060 rendering (~4s)...',
+    img_done: 'Done',
+    img_empty: 'No images yet.',
+    dl_png: 'Download PNG',
+    starters: [
+      {
+        title: '2D HTML5 Canvas Mini-Game',
+        sub: 'Build a playable Space Shooter right in Preview',
+        model: 'coder-game-2d3d:7b',
+        prompt: 'Write a complete playable 2D Space Shooter game inside a SINGLE HTML file (HTML, CSS, JavaScript Canvas) with arrow/WASD controls, score, particle explosions, and restart button so I can click Run Preview immediately.'
+      },
+      {
+        title: '3D Game Architecture (Unity / Godot)',
+        sub: 'Zero-GC FPS-optimized State Machine',
+        model: 'coder-game-2d3d:7b',
+        prompt: 'Design a clean folder architecture and write a zero-GC State Machine (Idle, Move, Jump, Attack) optimized for high FPS in a Unity 3D (C#) character controller.'
+      },
+      {
+        title: 'Modern Web Dashboard UI',
+        sub: 'Pure HTML + CSS + JS with instant live preview',
+        model: 'coder-web-app:7b',
+        prompt: 'Design a sleek, modern project management Dashboard inside a single self-contained HTML file (pure CSS & JS, no external CDNs) so I can click Run Preview immediately.'
+      },
+      {
+        title: 'Deep Reasoning & A* Pathfinding',
+        sub: 'Step-by-step analysis with DeepSeek-R1 8B',
+        model: 'deepseek-r1:8b',
+        prompt: 'Analyze step-by-step and implement a memory-efficient A* (A-Star) pathfinding algorithm for a 500x500 real-time strategy game grid.'
+      }
+    ]
   }
+};
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.vi[key] || key;
+}
+
+const STARTER_ICONS = [
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="6" width="20" height="12" rx="3"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>`,
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`,
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>`,
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
 ];
+
+function applyLang(lang) {
+  currentLang = (lang === 'en') ? 'en' : 'vi';
+  localStorage.setItem('minhphe_lang', currentLang);
+  document.documentElement.setAttribute('lang', currentLang);
+  const langBtn = document.getElementById('langBtn');
+  if (langBtn) {
+    langBtn.textContent = currentLang.toUpperCase();
+    langBtn.setAttribute('data-tip', t('lang_tip'));
+  }
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (el.id === 'wsActiveFile' && wsOpenFile) return;
+    el.textContent = t(k);
+  });
+  document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+    el.setAttribute('data-tip', t(el.getAttribute('data-i18n-tip')));
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+    el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+  });
+  applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+  populateModelSelect();
+  renderChat();
+  renderConvList();
+  renderAgentChat();
+  if (wsPath) loadWorkspaceTree();
+}
+
+function toggleLang() {
+  applyLang(currentLang === 'vi' ? 'en' : 'vi');
+}
 
 function initTheme() {
   applyTheme(localStorage.getItem('minhphe_theme') || 'dark');
@@ -1055,7 +1291,7 @@ function applyTheme(theme) {
   localStorage.setItem('minhphe_theme', theme);
   const btn = document.getElementById('themeBtn');
   btn.innerHTML = theme === 'dark' ? SVG_SUN : SVG_MOON;
-  btn.setAttribute('data-tip', theme === 'dark' ? 'Chế độ Sáng' : 'Chế độ Tối');
+  btn.setAttribute('data-tip', theme === 'dark' ? t('theme_light') : t('theme_dark'));
 }
 function toggleTheme() {
   const cur = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -1141,7 +1377,7 @@ function renderMarkdown(text) {
     const cleanLang = lang || 'code';
     const encoded = encodeURIComponent(code);
     const runBtn = isPreviewable(cleanLang, code)
-      ? `<button class="icon-btn sm accent-solid" onclick="openPreview('${encoded}')" data-tip="Chạy thử trực tiếp" data-tip-pos="bottom">${SVG_PLAY}</button>`
+      ? `<button class="icon-btn sm accent-solid" onclick="openPreview('${encoded}')" data-tip="${t('run_preview_tip')}" data-tip-pos="bottom">${SVG_PLAY}</button>`
       : '';
     blocks.push(
       `<div class="code-block">
@@ -1149,8 +1385,8 @@ function renderMarkdown(text) {
           <span class="code-lang">${escapeHtml(cleanLang)}</span>
           <div class="code-actions">
             ${runBtn}
-            <button class="icon-btn sm" onclick="copyCode('${encoded}', this)" data-tip="Sao chép" data-tip-pos="bottom">${SVG_COPY}</button>
-            <button class="icon-btn sm" onclick="downloadCode('${encoded}', '${escapeHtml(cleanLang)}')" data-tip="Tải file" data-tip-pos="left">${SVG_DL}</button>
+            <button class="icon-btn sm" onclick="copyCode('${encoded}', this)" data-tip="${t('copy_tip')}" data-tip-pos="bottom">${SVG_COPY}</button>
+            <button class="icon-btn sm" onclick="downloadCode('${encoded}', '${escapeHtml(cleanLang)}')" data-tip="${t('dl_file_tip')}" data-tip-pos="left">${SVG_DL}</button>
           </div>
         </div>
         <pre><code>${highlightCode(code, cleanLang)}</code></pre>
@@ -1197,7 +1433,7 @@ function togglePreviewPane(forceState) {
   pane.classList.toggle('open', open);
   document.getElementById('togglePreviewBtn').classList.toggle('active', open);
   if (open && !lastPreviewHtml) {
-    document.getElementById('previewFrame').srcdoc = `<!DOCTYPE html><html><body style="font-family:Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#0b0c10;color:#7c8499;text-align:center;padding:24px;"><div><p style="font-size:14px;">Bấm nút <b>▶</b> trên bất kỳ khung code HTML / Game 2D nào để chạy thử tại đây.</p></div></body></html>`;
+    document.getElementById('previewFrame').srcdoc = `<!DOCTYPE html><html><body style="font-family:Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#000000;color:#8e8e8e;text-align:center;padding:24px;"><div><p style="font-size:14px;">${t('preview_empty')}</p></div></body></html>`;
   }
 }
 function setPreviewViewport(mode) {
@@ -1274,12 +1510,12 @@ async function refreshStatus() {
       dot.setAttribute('data-tip', `Offline • ${data.installed.length} models`);
     } else {
       dot.classList.add('off');
-      dot.setAttribute('data-tip', 'Đang khởi động Ollama...');
+      dot.setAttribute('data-tip', t('status_starting'));
     }
     const loadedEl = document.getElementById('loadedModelText');
     loadedEl.textContent = data.running && data.running.length > 0
       ? data.running.map(m => SHORT_MODEL_NAMES[m.name] || m.name).join(', ')
-      : 'VRAM trống';
+      : t('vram_idle');
     catalog = data.catalog || [];
     installedModels = data.installed || [];
     populateModelSelect();
@@ -1290,10 +1526,10 @@ function populateModelSelect() {
   const sel = document.getElementById('modelSelect');
   const prev = sel.value;
   const groups = {
-    coding: 'Lập trình (Web • App • Game)',
-    reasoning: 'Phân tích & Suy luận',
-    vision: 'Đọc ảnh UI/Lỗi & Đa năng',
-    rag: 'Autocomplete'
+    coding: t('grp_coding'),
+    reasoning: t('grp_reasoning'),
+    vision: t('grp_vision'),
+    rag: t('grp_rag')
   };
   let html = '';
   for (const [cat, label] of Object.entries(groups)) {
@@ -1353,7 +1589,7 @@ async function saveConversations() {
 }
 function newConversation() {
   const id = 'conv_' + Date.now();
-  conversations.unshift({ id, title: 'Mới', messages: [] });
+  conversations.unshift({ id, title: t('new_conv_title'), messages: [] });
   currentConvId = id;
   renderConvList();
   renderChat();
@@ -1377,7 +1613,7 @@ function renderConvList() {
   document.getElementById('convList').innerHTML = filtered.map(c => `
     <div class="conv-item ${c.id === currentConvId ? 'active' : ''}" onclick="selectConv('${c.id}')">
       <span class="conv-title">${escapeHtml(c.title)}</span>
-      <button class="conv-del" onclick="deleteConv('${c.id}', event)" title="Xóa">
+      <button class="conv-del" onclick="deleteConv('${c.id}', event)" title="${t('del_tip')}">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -1386,7 +1622,7 @@ function renderConvList() {
 function getCurrentConv() { return conversations.find(c => c.id === currentConvId); }
 
 function useStarter(idx) {
-  const s = STARTERS[idx];
+  const s = I18N[currentLang].starters[idx];
   const sel = document.getElementById('modelSelect');
   if ([...sel.options].some(o => o.value === s.model)) { sel.value = s.model; onModelChange(); }
   chatInputEl.value = s.prompt;
@@ -1398,6 +1634,7 @@ function renderChat() {
   const box = document.getElementById('chatScroll');
   const conv = getCurrentConv();
   if (!conv || !conv.messages.length) {
+    const starters = I18N[currentLang].starters;
     box.innerHTML = `
       <div class="welcome">
         <div class="welcome-hero">
@@ -1405,9 +1642,9 @@ function renderChat() {
           <h2>MinhPhe studio</h2>
         </div>
         <div class="starter-grid">
-          ${STARTERS.map((s, i) => `
+          ${starters.map((s, i) => `
             <div class="starter-card" onclick="useStarter(${i})">
-              <div class="starter-ico">${s.icon}</div>
+              <div class="starter-ico">${STARTER_ICONS[i]}</div>
               <div>
                 <strong>${s.title}</strong>
                 <span>${s.sub}</span>
@@ -1430,7 +1667,7 @@ function renderChat() {
       mainContent = mainContent.replace(/<think>[\s\S]*?(?:<\/think>|$)/, '').trim();
     }
     if (thinkingText) {
-      thinkHtml = `<details class="think-box"><summary>Suy luận</summary><div class="think-content">${escapeHtml(thinkingText)}</div></details>`;
+      thinkHtml = `<details class="think-box"><summary>${t('reasoning_lbl')}</summary><div class="think-content">${escapeHtml(thinkingText)}</div></details>`;
     }
     const imgHtml = m.imagePreview ? `<img class="attached-img" src="${m.imagePreview}" alt="attached" />` : '';
     const label = isUser ? '' : `<div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" alt="AI" /><span>${escapeHtml(SHORT_MODEL_NAMES[m.model] || m.model || 'MinhPhe studio')}</span></div>`;
@@ -1497,7 +1734,7 @@ async function sendOrStop() {
     renderConvList();
   }
 
-  const userMsg = { role: 'user', content: text || '(Ảnh đính kèm)' };
+  const userMsg = { role: 'user', content: text || t('attached_fallback') };
   if (attachedImageBase64) {
     userMsg.images = [attachedImageBase64];
     userMsg.imagePreview = attachedImageDataUrl;
@@ -1514,7 +1751,7 @@ async function sendOrStop() {
   const btn = document.getElementById('sendBtn');
   btn.innerHTML = SVG_STOP;
   btn.classList.add('stop');
-  btn.setAttribute('data-tip', 'Dừng');
+  btn.setAttribute('data-tip', t('stop_tip'));
   abortCtrl = new AbortController();
 
   try {
@@ -1565,14 +1802,14 @@ async function sendOrStop() {
     }
   } catch (err) {
     if (err.name !== 'AbortError') {
-      aiMsg.content += `\n\n**Lỗi kết nối:** ${err.message}`;
+      aiMsg.content += `\n\n**${t('conn_err')}:** ${err.message}`;
       renderChat();
     }
   } finally {
     abortCtrl = null;
     btn.innerHTML = SVG_SEND;
     btn.classList.remove('stop');
-    btn.setAttribute('data-tip', 'Gửi (Enter)');
+    btn.setAttribute('data-tip', t('send_tip'));
     saveConversations();
     refreshStatus();
     refreshGpu();
@@ -1582,7 +1819,7 @@ async function sendOrStop() {
 function exportMarkdown() {
   const conv = getCurrentConv();
   if (!conv || !conv.messages.length) return;
-  const md = conv.messages.map(m => `### ${m.role === 'user' ? 'Bạn' : m.model}\n\n${m.content}\n`).join('\n---\n\n');
+  const md = conv.messages.map(m => `### ${m.role === 'user' ? t('user_md_lbl') : m.model}\n\n${m.content}\n`).join('\n---\n\n');
   const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1648,7 +1885,7 @@ async function generateImage() {
   const btn = document.getElementById('genImgBtn');
   const msg = document.getElementById('imgStatusMsg');
   btn.disabled = true;
-  msg.textContent = 'RTX 5060 đang vẽ (~4s)...';
+  msg.textContent = t('img_rendering');
 
   try {
     const r = await fetch('/api/generate-image', {
@@ -1657,8 +1894,8 @@ async function generateImage() {
       body: JSON.stringify({ prompt, negativePrompt, width, height, steps, seamless })
     });
     const d = await r.json();
-    if (!r.ok || d.error) throw new Error(d.error || 'Lỗi');
-    msg.textContent = `Xong (${d.image.elapsedSec}s)`;
+    if (!r.ok || d.error) throw new Error(d.error || t('err_prefix'));
+    msg.textContent = `${t('img_done')} (${d.image.elapsedSec}s)`;
     await loadImages();
   } catch (err) { msg.textContent = err.message; }
   finally {
@@ -1679,7 +1916,7 @@ async function loadImages() {
     const d = await r.json();
     const grid = document.getElementById('galleryGrid');
     if (!d.images || !d.images.length) {
-      grid.innerHTML = `<div style="color:var(--muted);font-size:12.5px;">Chưa có ảnh.</div>`;
+      grid.innerHTML = `<div style="color:var(--muted);font-size:12.5px;">${t('img_empty')}</div>`;
       return;
     }
     grid.innerHTML = d.images.map(img => `
@@ -1687,7 +1924,7 @@ async function loadImages() {
         <img src="${img.url}" alt="${escapeHtml(img.filename)}" onclick="zoomImage('${img.url}')" />
         <div class="img-card-foot">
           <span>${img.width || 512}×${img.height || 512}${img.elapsedSec ? ` • ${img.elapsedSec}s` : ''}</span>
-          <a href="${img.url}" download="${escapeHtml(img.filename)}" class="icon-btn sm" data-tip="Tải PNG" data-tip-pos="left">${SVG_DL}</a>
+          <a href="${img.url}" download="${escapeHtml(img.filename)}" class="icon-btn sm" data-tip="${t('dl_png')}" data-tip-pos="left">${SVG_DL}</a>
         </div>
       </div>
     `).join('');
@@ -1734,7 +1971,7 @@ async function loadWorkspaceTree() {
 
     const treeEl = document.getElementById('wsTree');
     if (!wsItems.length) {
-      treeEl.innerHTML = `<div style="padding:12px 8px;font-size:12px;color:var(--muted);">Thư mục đang trống.<br/>Bấm <b>+</b> tạo file hoặc giao việc cho <b>MinhPhe Agent</b> bên phải!</div>`;
+      treeEl.innerHTML = `<div style="padding:12px 8px;font-size:12px;color:var(--muted);">${t('ws_empty_tree')}</div>`;
       return;
     }
     treeEl.innerHTML = wsItems.map(it => {
@@ -1764,11 +2001,11 @@ async function browseWorkspace() {
   const r = await fetch('/api/workspace/browse', { method: 'POST' });
   const d = await r.json();
   if (d.error) alert(d.error);
-  if (d.ok) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = 'Chưa mở file'; await loadWorkspaceTree(); }
+  if (d.ok) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = t('no_file_open'); await loadWorkspaceTree(); }
 }
 
 async function createNewProject() {
-  const name = prompt('Nhập tên thư mục dự án mới (sẽ tạo trong D:\\AI_Models\\Projects\\):', 'MyGame2D');
+  const name = prompt(t('prompt_new_proj'), 'MyGame2D');
   if (!name || !name.trim()) return;
   const r = await fetch('/api/workspace/open', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1776,11 +2013,11 @@ async function createNewProject() {
   });
   const d = await r.json();
   if (d.error) alert(d.error);
-  else { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = 'Chưa mở file'; await loadWorkspaceTree(); }
+  else { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = t('no_file_open'); await loadWorkspaceTree(); }
 }
 
 async function createNewFile() {
-  const rel = prompt('Nhập tên file mới (VD: index.html hoặc src/game.js):', 'index.html');
+  const rel = prompt(t('prompt_new_file'), 'index.html');
   if (!rel || !rel.trim()) return;
   await fetch('/api/workspace/file', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1794,7 +2031,7 @@ async function openWorkspaceFile(encPath) {
   const rel = decodeURIComponent(encPath);
   const r = await fetch('/api/workspace/file?path=' + encodeURIComponent(rel));
   const d = await r.json();
-  if (!r.ok || d.error) { alert(d.error || 'Không mở được file'); return; }
+  if (!r.ok || d.error) { alert(d.error || t('open_file_err')); return; }
   wsOpenFile = rel;
   wsDirty = false;
   document.getElementById('wsActiveFile').textContent = rel;
@@ -1820,9 +2057,9 @@ async function saveCurrentFile() {
 async function deleteWorkspaceFile(encPath, ev) {
   ev.stopPropagation();
   const rel = decodeURIComponent(encPath);
-  if (!confirm(`Xóa tệp ${rel}?`)) return;
+  if (!confirm(`${t('confirm_del_file')} ${rel}?`)) return;
   await fetch('/api/workspace/file?path=' + encodeURIComponent(rel), { method: 'DELETE' });
-  if (wsOpenFile === rel) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = 'Chưa mở file'; }
+  if (wsOpenFile === rel) { wsOpenFile = ''; document.getElementById('wsEditor').value = ''; document.getElementById('wsActiveFile').textContent = t('no_file_open'); }
   loadWorkspaceTree();
 }
 
@@ -1929,7 +2166,8 @@ function renderAgentChat() {
     box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font-size:12.5px;padding:16px;line-height:1.6;">
       <img src="/logo.svg?v=2" style="width:36px;height:36px;margin-bottom:8px;" alt="Agent" /><br/>
       <strong style="color:var(--text);">MinhPhe Agent</strong><br/>
-      Tự động đọc cây file, tạo mới &amp; chỉnh sửa mã nguồn trong thư mục dự án.
+      ${t('agent_welcome')}<br/>
+      <span style="font-size:11.5px;">${t('agent_example')}</span>
     </div>`;
     return;
   }
@@ -1946,15 +2184,15 @@ function renderAgentChat() {
       return `<div class="agent-file-card">
         <span>${m.applied ? '✓ ' : ''}<code>${escapeHtml(f.path)}</code></span>
         <div style="display:flex;gap:4px;">
-          <button class="icon-btn sm bordered" onclick="applyAgentFile('${pEnc}','${cEnc}',this)" data-tip="Ghi / Mở file" data-tip-pos="left">${SVG_CHECK}</button>
-          ${isHtml ? `<button class="icon-btn sm accent-solid" onclick="openWorkspaceFile('${pEnc}').then(()=>toggleWorkspacePreview(true))" data-tip="Chạy thử" data-tip-pos="left">${SVG_PLAY}</button>` : ''}
+          <button class="icon-btn sm bordered" onclick="applyAgentFile('${pEnc}','${cEnc}',this)" data-tip="${t('agent_write_tip')}" data-tip-pos="left">${SVG_CHECK}</button>
+          ${isHtml ? `<button class="icon-btn sm accent-solid" onclick="openWorkspaceFile('${pEnc}').then(()=>toggleWorkspacePreview(true))" data-tip="${t('run_preview_tip')}" data-tip-pos="left">${SVG_PLAY}</button>` : ''}
         </div>
       </div>`;
     }).join('');
-    const cmdCards = cmds.map(c => `<div class="agent-file-card"><code>${escapeHtml(c)}</code><button class="icon-btn sm accent-solid" onclick="runWorkspaceCommand('${encodeURIComponent(c).replace(/'/g,'%27')}'.includes('%')?decodeURIComponent('${encodeURIComponent(c)}'):'')" data-tip="Chạy lệnh" data-tip-pos="left">${SVG_PLAY}</button></div>`).join('');
+    const cmdCards = cmds.map(c => `<div class="agent-file-card"><code>${escapeHtml(c)}</code><button class="icon-btn sm accent-solid" onclick="runWorkspaceCommand(decodeURIComponent('${encodeURIComponent(c)}'))" data-tip="${t('agent_run_cmd_tip')}" data-tip-pos="left">${SVG_PLAY}</button></div>`).join('');
     return `<div class="msg assistant" style="max-width:100%;">
       <div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" /><span>Agent</span></div>
-      <div class="msg-bubble" style="font-size:13px;">${renderMarkdown(cleanText || (files.length ? 'Đã xử lý tệp dự án:' : '...'))}${cards}${cmdCards}</div>
+      <div class="msg-bubble" style="font-size:13px;">${renderMarkdown(cleanText || (files.length ? t('agent_processed') : '...'))}${cards}${cmdCards}</div>
     </div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
@@ -1984,20 +2222,23 @@ async function sendAgentOrStop() {
 
   const fileListStr = wsItems.filter(i => i.type === 'file').map(i => i.path).slice(0, 60).join(', ') || '(trống)';
   const openContent = wsOpenFile ? document.getElementById('wsEditor').value.slice(0, 6000) : '';
-  const sysPrompt = `Bạn là MinhPhe Agent — trợ lý lập trình tự động hoạt động trực tiếp trên Workspace cục bộ của người dùng (giống Antigravity / Cursor).
-Thư mục dự án đang mở: ${wsPath}
-Danh sách file hiện có: ${fileListStr}
-${wsOpenFile ? `File đang mở (${wsOpenFile}):\n\`\`\`\n${openContent}\n\`\`\`` : ''}
+  const langRule = currentLang === 'en'
+    ? '4. Reply concisely in English.'
+    : '4. Giải thích ngắn gọn bằng tiếng Việt.';
+  const sysPrompt = `You are MinhPhe Agent — an autonomous local coding agent operating directly on the user's workspace (like Antigravity / Cursor).
+Active workspace: ${wsPath}
+Existing files: ${fileListStr}
+${wsOpenFile ? `Currently open file (${wsOpenFile}):\n\`\`\`\n${openContent}\n\`\`\`` : ''}
 
-QUY TẮC BẮT BUỘC KHI TẠO HOẶC SỬA FILE:
-1. Luôn xuất toàn bộ nội dung hoàn chỉnh của từng file bằng đúng cú pháp khối code có tiền tố "file:" kèm đường dẫn tương đối, ví dụ:
+MANDATORY RULES FOR CREATING OR EDITING FILES:
+1. Always output the FULL complete content of each file using fenced blocks prefixed with "file:" and the relative path, e.g.:
 \`\`\`file:index.html
 <!DOCTYPE html>
-...code đầy đủ không cắt bớt...
+...complete runnable code...
 \`\`\`
-2. KHÔNG BAO GIỜ viết dấu "..." hay "// thêm code ở đây" — luôn viết mã hoàn chỉnh chạy được ngay.
-3. Nếu cần chạy lệnh terminal, đặt trong khối \`\`\`cmd ... \`\`\`.
-4. Giải thích ngắn gọn bằng tiếng Việt.`;
+2. NEVER omit code with "..." or "// add code here". Always write complete, working code.
+3. If a terminal command is needed, place it in a \`\`\`cmd ... \`\`\` block.
+${langRule}`;
 
   try {
     const payloadMsgs = [
@@ -2057,6 +2298,7 @@ QUY TẮC BẮT BUỘC KHI TẠO HOẶC SỬA FILE:
 }
 
 initTheme();
+applyLang(currentLang);
 refreshStatus();
 refreshGpu();
 setInterval(refreshGpu, 3000);
