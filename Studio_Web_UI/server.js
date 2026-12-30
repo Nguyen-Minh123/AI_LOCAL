@@ -733,6 +733,42 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Universal Offline Document Parser (PDF, DOCX, XLSX, PPTX, ODT/ODS, CSV, Code, ZIP, any file)
+  if (req.method === 'POST' && pathname === '/api/parse-file') {
+    try {
+      const body = await readJsonBody(req);
+      const origName = path.basename(String(body.filename || 'document.txt'));
+      const b64 = String(body.base64 || '');
+      if (!b64) return sendJson(res, 400, { error: 'Thiếu dữ liệu tệp' });
+      const buf = Buffer.from(b64, 'base64');
+      if (buf.length > 35 * 1024 * 1024) return sendJson(res, 413, { error: 'Tệp vượt quá giới hạn 35 MB' });
+
+      const safeTempName = `doc_${Date.now()}_${origName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const tempPath = path.join(ROOT_DIR, 'System', 'Temp', safeTempName);
+      fs.writeFileSync(tempPath, buf);
+
+      const parserPy = path.join(__dirname, 'parse_doc.py');
+      execFile('python.exe', ['-X', 'utf8', parserPy, tempPath, origName], {
+        timeout: 30000,
+        maxBuffer: 10 * 1024 * 1024,
+        windowsHide: true,
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8', TEMP: path.join(ROOT_DIR, 'System', 'Temp'), TMP: path.join(ROOT_DIR, 'System', 'Temp') }
+      }, (err, stdout, stderr) => {
+        try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch (_) {}
+        if (err && !stdout) return sendJson(res, 500, { error: stderr || err.message });
+        try {
+          const parsed = JSON.parse(stdout.trim());
+          sendJson(res, parsed.ok ? 200 : 400, parsed);
+        } catch (pe) {
+          sendJson(res, 500, { error: 'Lỗi phân tích đầu ra: ' + (stderr || pe.message) });
+        }
+      });
+    } catch (e) {
+      sendJson(res, 400, { error: e.message });
+    }
+    return;
+  }
+
   // VS Code Continue config
   if (req.method === 'GET' && pathname === '/api/vscode-config') {
     const cfgPath = path.join(ROOT_DIR, '05_Mo_Hinh_Doc_Codebase_Du_An_Lon', 'cau_hinh_vscode_continue.json');

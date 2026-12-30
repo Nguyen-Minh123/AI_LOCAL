@@ -442,6 +442,29 @@
     border: 1px solid var(--border);
   }
   .img-preview-bar img { height: 42px; border-radius: 6px; }
+  .doc-chips-bar {
+    display: none; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
+  }
+  .doc-chips-bar.has-docs { display: flex; }
+  .doc-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 8px 5px 9px; border-radius: 8px;
+    background: var(--surface-2); border: 1px solid var(--border-strong);
+    font-size: 12px; color: var(--text); max-width: 260px;
+  }
+  .doc-chip-badge {
+    font-size: 9.8px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+    background: var(--accent); color: var(--accent-fg); flex-shrink: 0;
+  }
+  .doc-chip-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .doc-chip-meta { font-size: 10.8px; color: var(--muted); flex-shrink: 0; }
+  .doc-chip-del {
+    border: none; background: transparent; color: var(--muted); cursor: pointer;
+    padding: 0 2px; font-size: 12px; line-height: 1;
+  }
+  .doc-chip-del:hover { color: var(--red); }
+  .msg-doc-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+  .composer-card.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   #chatInput {
     width: 100%; background: transparent; border: none; outline: none;
     color: var(--text); font-family: inherit; font-size: 14px; line-height: 1.55;
@@ -944,8 +967,9 @@
         <div id="chatScroll" class="chat-scroll"></div>
 
         <div class="composer-outer">
-          <div class="composer-card">
+          <div id="chatComposerCard" class="composer-card">
             <div id="chatAcPopup" class="ac-popup"></div>
+            <div id="docChipsBar" class="doc-chips-bar"></div>
             <div id="imgPreviewBar" class="img-preview-bar">
               <img id="imgPreviewThumb" src="" alt="preview" />
               <span style="flex:1;font-size:12px;color:var(--text-2);" data-i18n="attached_img_label">Ảnh đính kèm • Vision</span>
@@ -953,11 +977,11 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
-            <textarea id="chatInput" data-i18n-ph="chat_ph" placeholder="Nhập yêu cầu lập trình, phân tích hoặc dán ảnh (Ctrl+V)..."></textarea>
+            <textarea id="chatInput" data-i18n-ph="chat_ph" placeholder="Nhập yêu cầu lập trình, phân tích hoặc kéo thả file bất kỳ (PDF, Word, Excel, Code, Ảnh)..."></textarea>
             <div class="composer-bar">
               <div class="composer-left">
-                <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
-                <button class="icon-btn" onclick="document.getElementById('fileInput').click()" data-i18n-tip="attach_img" data-tip="Đính kèm ảnh UI / Lỗi (Ctrl+V)">
+                <input type="file" id="fileInput" multiple style="display:none" onchange="handleFileSelect(event)" />
+                <button class="icon-btn" onclick="document.getElementById('fileInput').click()" data-i18n-tip="attach_img" data-tip="Đính kèm tệp bất kỳ (PDF, Word, Excel, PPT, Code, Ảnh)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                 </button>
                 <div id="chatModelPicker" class="mp-picker">
@@ -1467,8 +1491,10 @@ const I18N = {
     lang_tip: 'Switch to English',
     attached_img_label: 'Ảnh đính kèm • Vision',
     remove_img: 'Xóa ảnh',
-    chat_ph: 'Nhập yêu cầu lập trình, phân tích hoặc dán ảnh (Ctrl+V)...',
-    attach_img: 'Đính kèm ảnh UI / Lỗi (Ctrl+V)',
+    chat_ph: 'Nhập yêu cầu hoặc kéo thả file bất kỳ (PDF, Word, Excel, PPT, Code, Ảnh)...',
+    attach_img: 'Đính kèm file bất kỳ (PDF, Word, Excel, PPT, Code, Ảnh)',
+    doc_reading: 'Đang đọc tệp',
+    doc_default_prompt: 'Hãy đọc, tóm tắt các ý chính và phân tích chi tiết nội dung các tài liệu đính kèm.',
     send_tip: 'Gửi (Enter)',
     stop_tip: 'Dừng',
     vp_desktop: 'Máy tính',
@@ -1611,8 +1637,10 @@ const I18N = {
     lang_tip: 'Chuyển sang Tiếng Việt',
     attached_img_label: 'Image attached • Vision',
     remove_img: 'Remove image',
-    chat_ph: 'Ask coding, analysis, game dev, or paste screenshot (Ctrl+V)...',
-    attach_img: 'Attach UI / Error screenshot (Ctrl+V)',
+    chat_ph: 'Ask anything or drop any file (PDF, Word, Excel, PPT, Code, Image)...',
+    attach_img: 'Attach any file (PDF, Word, Excel, PPT, Code, Image)',
+    doc_reading: 'Reading file',
+    doc_default_prompt: 'Please read, summarize the key points, and analyze the attached document(s) in detail.',
     send_tip: 'Send (Enter)',
     stop_tip: 'Stop',
     vp_desktop: 'Desktop',
@@ -2338,12 +2366,16 @@ function renderChat() {
       thinkHtml = `<details class="think-box"><summary>${t('reasoning_lbl')}</summary><div class="think-content">${escapeHtml(thinkingText)}</div></details>`;
     }
     const imgHtml = m.imagePreview ? `<img class="attached-img" src="${m.imagePreview}" alt="attached" />` : '';
+    const docsHtml = (m.attachedDocs && m.attachedDocs.length)
+      ? `<div class="msg-doc-chips">${m.attachedDocs.map(d => `<span class="doc-chip"><span class="doc-chip-badge">${escapeHtml(d.type)}</span><span class="doc-chip-name">${escapeHtml(d.filename)}</span></span>`).join('')}</div>`
+      : '';
     const label = isUser ? '' : `<div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" alt="AI" /><span>${escapeHtml(SHORT_MODEL_NAMES[m.model] || m.model || 'MinhPhe studio')}</span></div>`;
 
     return `
       <div class="msg ${isUser ? 'user' : 'assistant'}" id="msg-${idx}">
         ${label}
         <div class="msg-bubble">
+          ${docsHtml}
           ${imgHtml}
           ${thinkHtml}
           <div>${isUser ? `<p>${escapeHtml(mainContent).replace(/\n/g, '<br/>')}</p>` : renderMarkdown(mainContent)}</div>
@@ -2357,8 +2389,97 @@ function renderChat() {
   box.scrollTop = box.scrollHeight;
 }
 
-/* Image Attachment & Paste */
-function handleFileSelect(ev) { const f = ev.target.files[0]; if (f) loadImageFile(f); }
+/* Universal File & Image Attachment + Drag & Drop */
+let attachedDocs = [];
+
+function renderDocChips() {
+  const bar = document.getElementById('docChipsBar');
+  if (!bar) return;
+  if (!attachedDocs.length) {
+    bar.classList.remove('has-docs');
+    bar.innerHTML = '';
+    return;
+  }
+  bar.classList.add('has-docs');
+  bar.innerHTML = attachedDocs.map((d, i) => `
+    <span class="doc-chip" title="${escapeHtml(d.filename)}">
+      <span class="doc-chip-badge">${escapeHtml(d.loading ? '...' : (d.type || 'FILE'))}</span>
+      <span class="doc-chip-name">${escapeHtml(d.filename)}</span>
+      <span class="doc-chip-meta">${d.loading ? t('doc_reading') : (d.pages ? d.pages + 'p' : Math.max(1, Math.round((d.chars || 0)/1000)) + 'k')}</span>
+      <button type="button" class="doc-chip-del" onclick="removeAttachedDoc(${i})" title="Remove">✕</button>
+    </span>
+  `).join('');
+}
+
+function removeAttachedDoc(idx) {
+  attachedDocs.splice(idx, 1);
+  renderDocChips();
+}
+
+function clearAttachedDocs() {
+  attachedDocs = [];
+  renderDocChips();
+}
+
+async function handleFileSelect(ev) {
+  const files = Array.from(ev.target.files || []);
+  ev.target.value = '';
+  for (const f of files) await processAnyAttachedFile(f);
+}
+
+async function processAnyAttachedFile(file) {
+  if (file.type && file.type.startsWith('image/')) {
+    loadImageFile(file);
+    return;
+  }
+  const entry = { filename: file.name, type: 'FILE', loading: true, text: '', chars: 0, pages: null };
+  attachedDocs.push(entry);
+  renderDocChips();
+  try {
+    const b64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const r = await fetch('/api/parse-file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, base64: b64 })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Parse failed');
+    entry.loading = false;
+    entry.type = d.type || 'DOC';
+    entry.text = d.text || '';
+    entry.chars = d.chars || entry.text.length;
+    entry.pages = d.pages || null;
+  } catch (err) {
+    attachedDocs = attachedDocs.filter(x => x !== entry);
+    alert(`${t('err_prefix')}: ${err.message}`);
+  }
+  renderDocChips();
+}
+
+// Drag & Drop any file onto Chat view
+const viewChatEl = document.getElementById('view-chat');
+const composerCardEl = document.getElementById('chatComposerCard');
+if (viewChatEl) {
+  viewChatEl.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (composerCardEl) composerCardEl.classList.add('drag-over');
+  });
+  viewChatEl.addEventListener('dragleave', (e) => {
+    if (e.target === viewChatEl && composerCardEl) composerCardEl.classList.remove('drag-over');
+  });
+  viewChatEl.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    if (composerCardEl) composerCardEl.classList.remove('drag-over');
+    const files = Array.from(e.dataTransfer?.files || []);
+    for (const f of files) await processAnyAttachedFile(f);
+  });
+}
+
 function loadImageFile(file) {
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -2395,8 +2516,9 @@ chatInputEl.addEventListener('keydown', (e) => {
 
 async function sendOrStop() {
   if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; return; }
+  if (attachedDocs.some(d => d.loading)) return;
   const rawText = chatInputEl.value.trim();
-  if (!rawText && !attachedImageBase64) return;
+  if (!rawText && !attachedImageBase64 && !attachedDocs.length) return;
 
   // Handle Antigravity Slash Commands (/learn, /compact, /plan, /review, /fix, /test)
   const slashResult = await handleChatSlashCommand(rawText);
@@ -2405,18 +2527,28 @@ async function sendOrStop() {
     autoResizeInput();
     return;
   }
-  const text = await resolveAtMentions(slashResult.transformedText || rawText);
+  let text = await resolveAtMentions(slashResult.transformedText || rawText || (attachedDocs.length ? t('doc_default_prompt') : ''));
+  const docsSnapshot = attachedDocs.map(d => ({ filename: d.filename, type: d.type, chars: d.chars, pages: d.pages }));
+  if (attachedDocs.length) {
+    const docBlocks = attachedDocs.map(d => `\n\n[TÀI LIỆU ĐÍNH KÈM: ${d.filename} (${d.type})]\n\`\`\`\n${d.text}\n\`\`\``).join('');
+    text += docBlocks;
+  }
   const isPlanReq = slashResult.isPlan || false;
 
   const model = currentChatModel || 'qwen2.5-coder:7b';
   const conv = getCurrentConv();
   conv.updatedAt = Date.now();
-  if (conv.messages.length === 0 && rawText) {
-    conv.title = rawText.slice(0, 38);
+  if (conv.messages.length === 0) {
+    conv.title = (rawText || (docsSnapshot[0] ? docsSnapshot[0].filename : t('new_conv_title'))).slice(0, 38);
     renderConvList();
   }
 
-  const userMsg = { role: 'user', content: rawText || t('attached_fallback'), resolvedPrompt: text };
+  const userMsg = {
+    role: 'user',
+    content: rawText || (docsSnapshot.length ? t('doc_default_prompt') : t('attached_fallback')),
+    resolvedPrompt: text,
+    attachedDocs: docsSnapshot
+  };
   if (attachedImageBase64) {
     userMsg.images = [attachedImageBase64];
     userMsg.imagePreview = attachedImageDataUrl;
@@ -2428,6 +2560,7 @@ async function sendOrStop() {
   chatInputEl.value = '';
   autoResizeInput();
   clearAttachedImage();
+  clearAttachedDocs();
   renderChat();
 
   const btn = document.getElementById('sendBtn');
