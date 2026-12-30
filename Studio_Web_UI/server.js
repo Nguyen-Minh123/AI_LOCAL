@@ -19,6 +19,86 @@ const AG_STORE_FILE = path.join(ROOT_DIR, 'System', 'antigravity_store.json');
 const DEFAULT_PROJECTS_DIR = path.join(ROOT_DIR, 'Projects');
 
 const fileUndoStack = new Map();
+const smartReadCache = new Map(); // key: fullPath -> { mtimeMs, result }
+
+const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp']);
+const DOC_EXTS = new Set(['.pdf', '.docx', '.xlsx', '.xlsm', '.pptx', '.odt', '.ods', '.odp', '.zip']);
+
+function parseFileWithPython(fullPath, origName) {
+  return new Promise((resolve) => {
+    const parserPy = path.join(__dirname, 'parse_doc.py');
+    execFile('python.exe', ['-X', 'utf8', parserPy, fullPath, origName], {
+      timeout: 30000,
+      maxBuffer: 10 * 1024 * 1024,
+      windowsHide: true,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', TEMP: path.join(ROOT_DIR, 'System', 'Temp'), TMP: path.join(ROOT_DIR, 'System', 'Temp') }
+    }, (err, stdout, stderr) => {
+      if (err && !stdout) return resolve({ ok: false, error: stderr || err.message });
+      try { resolve(JSON.parse(stdout.trim())); }
+      catch (e) { resolve({ ok: false, error: stderr || e.message }); }
+    });
+  });
+}
+
+async function analyzeImageWithLocalVision(fullPath, origName) {
+  const b64 = fs.readFileSync(fullPath).toString('base64');
+  const prompt = 'Hãy đọc toàn bộ chữ viết (OCR chính xác tiếng Việt/Anh), số liệu, bảng biểu và mô tả ngắn gọn nội dung quan trọng có trong bức ảnh này để phục vụ việc phân tích và trích xuất dữ liệu.';
+  const res = await ollamaRequest('/api/chat', 'POST', {
+    model: 'qwen3.5:4b',
+    stream: false,
+    messages: [{ role: 'user', content: prompt, images: [b64] }]
+  });
+  const txt = (res.data && res.data.message && res.data.message.content) ? res.data.message.content.trim() : '';
+  if (!txt) throw new Error('Mô hình Vision chưa trả về nội dung (kiểm tra Ollama đang chạy)');
+  return txt;
+}
+
+async function smartReadWorkspaceItem(relPath, options = {}) {
+  const full = resolveWorkspaceFile(relPath);
+  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
+    return { ok: false, path: relPath, error: 'Không tìm thấy tệp' };
+  }
+  const st = fs.statSync(full);
+  const ext = path.extname(full).toLowerCase();
+  const cached = smartReadCache.get(full);
+  if (cached && cached.mtimeMs === st.mtimeMs && (!options.ocrImage || cached.result.ocrDone)) {
+    return cached.result;
+  }
+
+  let result;
+  if (IMAGE_EXTS.has(ext)) {
+    if (options.ocrImage) {
+      try {
+        const ocrText = await analyzeImageWithLocalVision(full, path.basename(full));
+        result = { ok: true, path: relPath, kind: 'image', type: ext.slice(1).toUpperCase(), size: st.size, ocrDone: true, text: ocrText, serveUrl: '/api/workspace/serve/' + encodeURI(relPath) };
+      } catch (e) {
+        result = { ok: true, path: relPath, kind: 'image', type: ext.slice(1).toUpperCase(), size: st.size, ocrDone: false, text: `[Lỗi đọc ảnh Vision: ${e.message}]`, serveUrl: '/api/workspace/serve/' + encodeURI(relPath) };
+      }
+    } else {
+      result = { ok: true, path: relPath, kind: 'image', type: ext.slice(1).toUpperCase(), size: st.size, ocrDone: false, text: '', serveUrl: '/api/workspace/serve/' + encodeURI(relPath) };
+    }
+  } else if (DOC_EXTS.has(ext)) {
+    const parsed = await parseFileWithPython(full, path.basename(full));
+    if (parsed.ok) {
+      result = { ok: true, path: relPath, kind: 'document', type: parsed.type, pages: parsed.pages, chars: parsed.chars, truncated: parsed.truncated, text: parsed.text };
+    } else {
+      result = { ok: false, path: relPath, kind: 'document', error: parsed.error || 'Lỗi trích xuất tài liệu' };
+    }
+  } else {
+    if (st.size > 1024 * 1024) {
+      const parsed = await parseFileWithPython(full, path.basename(full));
+      result = parsed.ok
+        ? { ok: true, path: relPath, kind: 'text', type: ext.slice(1).toUpperCase() || 'FILE', chars: parsed.chars, text: parsed.text }
+        : { ok: false, path: relPath, error: parsed.error };
+    } else {
+      const content = fs.readFileSync(full, 'utf8');
+      result = { ok: true, path: relPath, kind: 'text', type: ext.slice(1).toUpperCase() || 'TEXT', chars: content.length, text: content };
+    }
+  }
+
+  if (result.ok) smartReadCache.set(full, { mtimeMs: st.mtimeMs, result });
+  return result;
+}
 
 const DEFAULT_AG_STORE = {
   rules: '',
@@ -600,6 +680,52 @@ const server = http.createServer(async (req, res) => {
       }
     } catch (e) {
       return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // Smart Workspace Item Reader (Reads Text, PDF/DOCX/XLSX/PPTX, and Vision-OCR for Images!)
+  if (req.method === 'POST' && pathname === '/api/workspace/read-smart') {
+    try {
+      const body = await readJsonBody(req);
+      const rel = String(body.path || '').trim();
+      if (!rel) return sendJson(res, 400, { error: 'Thiếu đường dẫn tệp' });
+      const resItem = await smartReadWorkspaceItem(rel, { ocrImage: Boolean(body.ocrImage) });
+      return sendJson(res, resItem.ok ? 200 : 400, resItem);
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // Batch Workspace Context Reader for MinhPhe Agent (reads selected/all docs & OCRs images in folder)
+  if (req.method === 'POST' && pathname === '/api/workspace/read-batch') {
+    try {
+      const body = await readJsonBody(req);
+      const tree = scanWorkspaceTree(workspaceState.active).filter(i => i.type === 'file');
+      let targets = Array.isArray(body.paths) && body.paths.length
+        ? body.paths
+        : tree.map(i => i.path);
+      targets = targets.slice(0, 12); // Cap at 12 files per turn for fast RTX 5060 response
+      const includeImages = body.includeImages !== false;
+      const results = [];
+      let totalChars = 0;
+      const MAX_TOTAL_CHARS = 38000;
+
+      for (const rel of targets) {
+        if (totalChars >= MAX_TOTAL_CHARS) break;
+        const ext = path.extname(rel).toLowerCase();
+        if (IMAGE_EXTS.has(ext) && !includeImages) continue;
+        const item = await smartReadWorkspaceItem(rel, { ocrImage: includeImages });
+        if (item.ok) {
+          let txt = item.text || '';
+          const remain = MAX_TOTAL_CHARS - totalChars;
+          if (txt.length > remain) txt = txt.slice(0, remain) + '\n[... rút gọn ...]';
+          totalChars += txt.length;
+          results.push({ path: item.path, kind: item.kind, type: item.type, pages: item.pages || null, chars: txt.length, text: txt });
+        }
+      }
+      return sendJson(res, 200, { ok: true, workspace: workspaceState.active, count: results.length, totalFilesInWorkspace: tree.length, items: results });
+    } catch (e) {
+      return sendJson(res, 500, { error: e.message });
     }
   }
 

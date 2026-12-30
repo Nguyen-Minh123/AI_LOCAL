@@ -666,6 +666,19 @@
   }
   .ws-preview-overlay.open { display: flex; }
   .ws-preview-overlay iframe { flex: 1; border: none; background: #fff; }
+  .ws-img-viewer {
+    display: none; position: absolute; inset: 0; background: var(--code-bg);
+    flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 20px; z-index: 15; overflow: auto;
+  }
+  .ws-img-viewer.open { display: flex; }
+  .ws-img-viewer img { max-width: 92%; max-height: 76%; border-radius: 10px; border: 1px solid var(--border-strong); object-fit: contain; }
+  .agent-tool-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .agent-tool-pill {
+    font-size: 11px; padding: 3px 8px; border-radius: 99px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-2); display: inline-flex; align-items: center; gap: 5px;
+  }
 
   .ws-terminal {
     height: 190px; border-top: 1px solid var(--border); background: var(--bg);
@@ -1083,6 +1096,13 @@
         </div>
         <div class="ws-editor-wrap">
           <textarea id="wsEditor" spellcheck="false" data-i18n-ph="ws_editor_ph" placeholder="Chọn một file bên trái hoặc yêu cầu AI Agent bên phải tự tạo dự án..."></textarea>
+          <div id="wsImgViewer" class="ws-img-viewer">
+            <img id="wsImgEl" src="" alt="Workspace Image" />
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="fb-btn primary" onclick="askAgentAboutCurrentImage()" data-i18n="ws_analyze_img">Phân tích &amp; trích xuất chữ từ ảnh này</button>
+              <button class="fb-btn" onclick="closeWsImgViewer()" data-i18n="close">Đóng</button>
+            </div>
+          </div>
           <div id="wsPreviewOverlay" class="ws-preview-overlay">
             <div class="ws-head">
               <span id="wsPreviewPath" style="font-size:12px;font-weight:600;color:var(--text-2);" data-i18n="ws_live_title">Chạy thử dự án cục bộ</span>
@@ -1535,6 +1555,7 @@ const I18N = {
     ws_toggle_term: 'Bật / Tắt Terminal',
     ws_editor_ph: 'Chọn một file bên trái hoặc yêu cầu AI Agent bên phải tự tạo dự án...',
     ws_live_title: 'Chạy thử dự án cục bộ',
+    ws_analyze_img: 'Phân tích & trích xuất chữ từ ảnh này',
     back_to_code: 'Quay lại code',
     ws_term_ph: 'Gõ lệnh (VD: node main.js, python app.py, dir) rồi nhấn Enter...',
     agent_auto_tip: 'Tự động ghi file AI tạo vào dự án',
@@ -1681,6 +1702,7 @@ const I18N = {
     ws_toggle_term: 'Toggle Terminal',
     ws_editor_ph: 'Pick a file on the left or ask MinhPhe Agent on the right to build your project...',
     ws_live_title: 'Local Project Preview',
+    ws_analyze_img: 'Analyze & OCR text from this image',
     back_to_code: 'Back to code',
     ws_term_ph: 'Run command (e.g. node main.js, python app.py, dir) and press Enter...',
     agent_auto_tip: 'Auto-apply generated files to workspace',
@@ -2941,21 +2963,77 @@ async function createNewFile() {
   await openWorkspaceFile(encodeURIComponent(rel.trim()));
 }
 
+let wsOpenFileReadOnly = false;
+
+function closeWsImgViewer() {
+  const v = document.getElementById('wsImgViewer');
+  if (v) v.classList.remove('open');
+}
+
+function askAgentAboutCurrentImage() {
+  if (!wsOpenFile) return;
+  agentInputEl.value = currentLang === 'en'
+    ? `Read and extract all text, numbers, and key details from image "${wsOpenFile}".`
+    : `Hãy đọc, quét toàn bộ chữ viết, số liệu và phân tích chi tiết nội dung trong hình ảnh "${wsOpenFile}".`;
+  sendAgentOrStop();
+}
+
 async function openWorkspaceFile(encPath) {
   const rel = decodeURIComponent(encPath);
+  const ext = (rel.split('.').pop() || '').toLowerCase();
+  const isImage = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'].includes(ext);
+  const isDoc = ['pdf', 'docx', 'xlsx', 'xlsm', 'pptx', 'odt', 'ods', 'odp', 'zip'].includes(ext);
+
+  toggleWorkspacePreview(false);
+  closeWsImgViewer();
+
+  if (isImage) {
+    wsOpenFile = rel;
+    wsDirty = false;
+    wsOpenFileReadOnly = true;
+    document.getElementById('wsActiveFile').textContent = rel + ' (Image)';
+    document.getElementById('wsEditor').value = '';
+    document.getElementById('wsImgEl').src = `/api/workspace/serve/${encodeURI(rel)}?t=${Date.now()}`;
+    document.getElementById('wsImgViewer').classList.add('open');
+    loadWorkspaceTree();
+    return;
+  }
+
+  if (isDoc) {
+    wsOpenFile = rel;
+    wsDirty = false;
+    wsOpenFileReadOnly = true;
+    document.getElementById('wsActiveFile').textContent = rel + ' (Đang đọc...)';
+    document.getElementById('wsEditor').value = currentLang === 'en' ? 'Extracting document content...' : 'Đang trích xuất nội dung tài liệu...';
+    loadWorkspaceTree();
+    const r = await fetch('/api/workspace/read-smart', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: rel, ocrImage: false })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) {
+      document.getElementById('wsEditor').value = (d.error || t('open_file_err'));
+      return;
+    }
+    const meta = d.pages ? `${d.type} • ${d.pages}p` : d.type;
+    document.getElementById('wsActiveFile').textContent = `${rel} (${meta} • Read-only)`;
+    document.getElementById('wsEditor').value = d.text || '';
+    return;
+  }
+
   const r = await fetch('/api/workspace/file?path=' + encodeURIComponent(rel));
   const d = await r.json();
   if (!r.ok || d.error) { alert(d.error || t('open_file_err')); return; }
   wsOpenFile = rel;
   wsDirty = false;
+  wsOpenFileReadOnly = false;
   document.getElementById('wsActiveFile').textContent = rel;
   document.getElementById('wsEditor').value = d.content || '';
-  toggleWorkspacePreview(false);
   loadWorkspaceTree();
 }
 
 async function saveCurrentFile() {
-  if (!wsOpenFile) return;
+  if (!wsOpenFile || wsOpenFileReadOnly) return;
   const content = document.getElementById('wsEditor').value;
   const r = await fetch('/api/workspace/file', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3204,9 +3282,12 @@ function renderAgentChat() {
     }).join('');
     const cmdCards = cmds.map(c => `<div class="agent-file-card"><code>${escapeHtml(c)}</code><button class="icon-btn sm accent-solid" onclick="runWorkspaceCommand(decodeURIComponent('${encodeURIComponent(c)}'))" data-tip="${t('agent_run_cmd_tip')}" data-tip-pos="left">${SVG_PLAY}</button></div>`).join('');
     const planProceedBtn = m.isPlan && m.content ? `<div style="margin-top:8px;"><button class="fb-btn primary" style="height:29px;font-size:12px;" onclick="proceedFromAgentPlan(${idx})">${t('proceed_btn')}</button></div>` : '';
+    const toolPillsHtml = (m.toolLogs && m.toolLogs.length)
+      ? `<div class="agent-tool-pills">${m.toolLogs.map(tl => `<span class="agent-tool-pill">${escapeHtml(tl)}</span>`).join('')}</div>`
+      : '';
     return `<div class="msg assistant" style="max-width:100%;">
       <div class="msg-head"><img src="/logo.svg?v=2" class="msg-avatar" /><span>${m.isPlan ? 'Plan' : 'Agent'}</span></div>
-      <div class="msg-bubble" style="font-size:13px;">${stepsHtml}${renderMarkdown(cleanText || (files.length ? t('agent_processed') : '...'))}${cards}${cmdCards}${planProceedBtn}</div>
+      <div class="msg-bubble" style="font-size:13px;">${toolPillsHtml}${stepsHtml}${renderMarkdown(cleanText || (files.length ? t('agent_processed') : '...'))}${cards}${cmdCards}${planProceedBtn}</div>
     </div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
@@ -3245,7 +3326,7 @@ async function sendAgentOrStop() {
   const resolvedText = await resolveAtMentions(cleanRaw);
   const model = currentAgentModel || 'coder-game-2d3d:7b';
   agentMessages.push({ role: 'user', display: rawText, content: resolvedText });
-  const aiMsg = { role: 'assistant', content: '', applied: false, isPlan: isPlanTurn };
+  const aiMsg = { role: 'assistant', content: '', applied: false, isPlan: isPlanTurn, toolLogs: [] };
   agentMessages.push(aiMsg);
   agentInputEl.value = '';
   renderAgentChat();
@@ -3255,36 +3336,87 @@ async function sendAgentOrStop() {
   btn.classList.add('stop');
   agentAbort = new AbortController();
 
-  const fileListStr = wsItems.filter(i => i.type === 'file').map(i => i.path).slice(0, 60).join(', ') || '(trống)';
-  const openContent = wsOpenFile ? document.getElementById('wsEditor').value.slice(0, 6000) : '';
-  const langRule = currentLang === 'en' ? 'Reply concisely in English.' : 'Giải thích ngắn gọn bằng tiếng Việt.';
+  // Antigravity Autonomous Workspace Document & Image Reader (reads PDF, DOCX, XLSX, PPTX, Code & Vision-OCR Images!)
+  if (!wsItems.length) await loadWorkspaceTree();
+  const wsFiles = wsItems.filter(i => i.type === 'file');
+  const fileListStr = wsFiles.map(i => i.path).slice(0, 60).join(', ') || '(trống)';
+
+  let workspaceContextBundle = '';
+  if (wsFiles.length > 0) {
+    // Prioritize explicitly named files in prompt, then currently open file, then remaining folder files (up to 10 files)
+    const lowQ = cleanRaw.toLowerCase();
+    const prioritized = [];
+    const seenP = new Set();
+    const addP = (p) => { if (p && !seenP.has(p) && prioritized.length < 10) { seenP.add(p); prioritized.push(p); } };
+
+    for (const f of wsFiles) {
+      if (lowQ.includes(f.name.toLowerCase()) || lowQ.includes(f.path.toLowerCase())) addP(f.path);
+    }
+    if (wsOpenFile) addP(wsOpenFile);
+    for (const f of wsFiles) addP(f.path);
+
+    let totalBudget = 32000;
+    const chunks = [];
+    for (const relPath of prioritized) {
+      if (totalBudget <= 500 || (agentAbort && agentAbort.signal.aborted)) break;
+      const ext = (relPath.split('.').pop() || '').toLowerCase();
+      const isImg = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'].includes(ext);
+      const shortName = relPath.split('/').pop();
+      const pillIdx = aiMsg.toolLogs.length;
+      aiMsg.toolLogs.push((isImg ? '⏳ Vision OCR: ' : '⏳ Đọc: ') + shortName);
+      renderAgentChat();
+
+      try {
+        const rr = await fetch('/api/workspace/read-smart', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: relPath, ocrImage: true }),
+          signal: agentAbort.signal
+        });
+        const rd = await rr.json();
+        if (rr.ok && rd.ok && rd.text) {
+          const snippet = rd.text.slice(0, Math.min(8000, totalBudget));
+          totalBudget -= snippet.length;
+          chunks.push(`=== FILE: ${relPath} (${rd.type || rd.kind}${rd.ocrDone ? ' • Vision OCR' : ''}) ===\n${snippet}`);
+          aiMsg.toolLogs[pillIdx] = (isImg ? '👁️ ' : '✓ ') + shortName;
+        } else {
+          aiMsg.toolLogs[pillIdx] = '⚠ ' + shortName;
+        }
+      } catch (e) {
+        if (e.name === 'AbortError') break;
+        aiMsg.toolLogs[pillIdx] = '⚠ ' + shortName;
+      }
+      renderAgentChat();
+    }
+    if (chunks.length) {
+      workspaceContextBundle = '\n\n[NỘI DUNG THỰC TẾ ĐÃ ĐỌC TỪ THƯ MỤC DỰ ÁN (Tài liệu & Hình ảnh Vision OCR)]:\n' + chunks.join('\n\n');
+    }
+  }
+
+  const langRule = currentLang === 'en' ? 'Reply concisely in English.' : 'Trả lời đầy đủ, rõ ràng bằng tiếng Việt.';
   const customCtx = buildCustomSystemContext();
 
   const sysPrompt = isPlanTurn
     ? `You are MinhPhe Architect in PLAN MODE (like Antigravity /plan).
+You HAVE FULL DIRECT ACCESS to all documents (PDF, DOCX, XLSX, PPTX, TXT, Code) and images (via Vision OCR) inside the user's workspace! NEVER claim you cannot read files or images.
 Active workspace: ${wsPath}
 Existing files: ${fileListStr}
-${wsOpenFile ? `Currently open file (${wsOpenFile}):\n\`\`\`\n${openContent}\n\`\`\`` : ''}
+${workspaceContextBundle}
 ${customCtx}
-Create a clear, structured step-by-step Implementation Plan (architecture, files to create/modify, key logic). Do NOT write full file implementations yet — wait for user approval. ${langRule}`
-    : `You are MinhPhe Agent — an autonomous local coding agent operating directly on the user's workspace (like Antigravity).
+Create a clear, structured step-by-step Plan based on the real files/images above. ${langRule}`
+    : `You are MinhPhe Agent — an autonomous local AI Agent (like Antigravity) with FULL DIRECT ACCESS to read, extract, analyze, and cross-check ALL documents (PDF, Word DOCX, Excel XLSX, PowerPoint PPTX, Text, Code) AND Images (via local Vision OCR) in the active workspace folder!
+NEVER say you cannot read images or files from the workspace — their extracted contents and Vision OCR text are already provided below.
 Active workspace: ${wsPath}
 Existing files: ${fileListStr}
-${wsOpenFile ? `Currently open file (${wsOpenFile}):\n\`\`\`\n${openContent}\n\`\`\`` : ''}
+${workspaceContextBundle}
 ${customCtx}
 
 MANDATORY RULES:
-1. Begin with a brief <steps> checklist of 2-5 steps, marking completed items [x], e.g.:
-<steps>
-- [x] Design structure
-- [x] Implement files
-</steps>
-2. Output FULL complete files using fenced blocks prefixed with "file:" and the relative path:
-\`\`\`file:index.html
-<!DOCTYPE html>
-...complete runnable code...
+1. If the user asks to read, extract, summarize, compare, or analyze files/images in this folder, directly use the extracted contents & Vision OCR results above to give a thorough, accurate answer.
+2. When creating or editing files (e.g. saving extracted reports .md / .csv / .json / code files), begin with a brief <steps> checklist and output FULL complete files using:
+\`\`\`file:ten_file.md
+...complete content...
 \`\`\`
-3. NEVER omit code with "..." or placeholders.
+3. NEVER omit code or data with "..." placeholders.
 4. Optional terminal commands go in \`\`\`cmd ... \`\`\`.
 5. ${langRule}`;
 
@@ -3567,10 +3699,15 @@ async function resolveAtMentions(text) {
       extra += `\n\n[Workspace @codebase (${wsPath}) files]: ${list}`;
     } else {
       try {
-        const r = await fetch('/api/workspace/file?path=' + encodeURIComponent(token));
+        const r = await fetch('/api/workspace/read-smart', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: token, ocrImage: true })
+        });
         if (r.ok) {
           const d = await r.json();
-          extra += `\n\n[Attached File @${token}]:\n\`\`\`\n${(d.content || '').slice(0, 8000)}\n\`\`\``;
+          if (d.ok && d.text) {
+            extra += `\n\n[Attached File @${token} (${d.type || d.kind})]:\n\`\`\`\n${d.text.slice(0, 8000)}\n\`\`\``;
+          }
         }
       } catch (_) {}
     }
