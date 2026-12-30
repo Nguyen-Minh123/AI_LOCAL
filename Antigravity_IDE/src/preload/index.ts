@@ -1,5 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { AntigravityAPI, AgentRecord, AgentLogEntry, ArtifactRecord, FileLockInfo, OpenBrowserEvent, ScreenshotRequestEvent } from '../shared/types';
+import {
+  AntigravityAPI,
+  AgentRecord,
+  AgentLogEntry,
+  ArtifactRecord,
+  AutomationRecord,
+  FileLockInfo,
+  OpenBrowserEvent,
+  ScreenshotRequestEvent,
+} from '../shared/types';
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   const listener = (_evt: Electron.IpcRendererEvent, data: T) => cb(data);
@@ -45,11 +54,30 @@ const api: AntigravityAPI = {
     detectScripts: () => ipcRenderer.invoke('fs:detectScripts'),
     onFsChanged: (cb) => subscribe<{ root: string; filename: string }>('fs:changed', cb),
   },
+  projects: {
+    list: () => ipcRenderer.invoke('project:list'),
+    create: (rootPath, name) => ipcRenderer.invoke('project:create', rootPath, name),
+    update: (project) => ipcRenderer.invoke('project:update', project),
+    delete: (id) => ipcRenderer.invoke('project:delete', id),
+  },
+  automations: {
+    list: () => ipcRenderer.invoke('automation:list'),
+    upsert: (record) => ipcRenderer.invoke('automation:upsert', record),
+    delete: (id) => ipcRenderer.invoke('automation:delete', id),
+    toggle: (id, enabled) => ipcRenderer.invoke('automation:toggle', id, enabled),
+    runNow: (id) => ipcRenderer.invoke('automation:runNow', id),
+    onUpdated: (cb) => subscribe<AutomationRecord>('automation:updated', cb),
+  },
   git: {
     status: () => ipcRenderer.invoke('git:status'),
     diff: (filePath) => ipcRenderer.invoke('git:diff', filePath),
+    detailedDiff: (mode) => ipcRenderer.invoke('git:detailedDiff', mode),
     stageAll: () => ipcRenderer.invoke('git:stageAll'),
+    stageFile: (relPath) => ipcRenderer.invoke('git:stageFile', relPath),
+    unstageFile: (relPath) => ipcRenderer.invoke('git:unstageFile', relPath),
+    discardFile: (relPath, status) => ipcRenderer.invoke('git:discardFile', relPath, status),
     commit: (message) => ipcRenderer.invoke('git:commit', message),
+    commitWithOptions: (message, opts) => ipcRenderer.invoke('git:commitWithOptions', message, opts),
     push: () => ipcRenderer.invoke('git:push'),
   },
   terminal: {
@@ -71,6 +99,9 @@ const api: AntigravityAPI = {
     list: () => ipcRenderer.invoke('agent:list'),
     create: (input) => ipcRenderer.invoke('agent:create', input),
     sendMessage: (agentId, content, opts) => ipcRenderer.invoke('agent:sendMessage', agentId, content, opts),
+    fork: (agentId, upToMessageIndex) => ipcRenderer.invoke('agent:fork', agentId, upToMessageIndex),
+    rename: (agentId, title) => ipcRenderer.invoke('agent:rename', agentId, title),
+    togglePin: (agentId) => ipcRenderer.invoke('agent:togglePin', agentId),
     pause: (agentId) => ipcRenderer.invoke('agent:pause', agentId),
     resume: (agentId) => ipcRenderer.invoke('agent:resume', agentId),
     stop: (agentId) => ipcRenderer.invoke('agent:stop', agentId),

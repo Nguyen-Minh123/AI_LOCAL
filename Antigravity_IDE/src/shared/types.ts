@@ -2,6 +2,49 @@ export type ThemeId = 'antigravity-dark' | 'oled-black' | 'light';
 export type LangCode = 'vi' | 'en';
 export type ProviderId = 'ollama' | 'gemini' | 'anthropic' | 'openai' | 'openai-compatible';
 export type AgentMode = 'agent' | 'plan' | 'chat';
+export type ExecutionPolicy = 'request-review' | 'auto' | 'always-proceed' | 'plan-only';
+export type InterfaceLayout = 'software-engineering' | 'knowledge-work';
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  rootPath: string;
+  executionPolicy?: ExecutionPolicy;
+  createdAt: number;
+  lastOpenedAt: number;
+}
+
+export interface AutomationRecord {
+  id: string;
+  name: string;
+  prompt: string;
+  projectPath: string;
+  provider: ProviderId;
+  model: string;
+  intervalMinutes: number;
+  enabled: boolean;
+  reuseConversation: boolean;
+  lastRunAt?: number;
+  lastConversationId?: string;
+  createdAt: number;
+}
+
+export interface DiffLineComment {
+  id: string;
+  filePath: string;
+  lineNumber: number;
+  lineContent: string;
+  comment: string;
+}
+
+export interface SubagentSummary {
+  id: string;
+  role: string;
+  task: string;
+  status: 'running' | 'completed' | 'failed';
+  output: string;
+  createdAt: number;
+}
 
 export type AgentState =
   | 'idle'
@@ -25,7 +68,8 @@ export type ToolName =
   | 'run_tests'
   | 'inspect_project'
   | 'open_browser'
-  | 'capture_screenshot';
+  | 'capture_screenshot'
+  | 'spawn_subagent';
 
 export type ArtifactType =
   | 'plan'
@@ -133,6 +177,11 @@ export interface AgentRecord {
   toolHistory: ToolCallRecord[];
   diffs: FileDiffRecord[];
   pendingApproval: PendingApproval | null;
+  pinned?: boolean;
+  parentConversationId?: string | null;
+  executionPolicy?: ExecutionPolicy;
+  subagents?: SubagentSummary[];
+  turnDurationMs?: number;
   error?: string;
   createdAt: number;
   updatedAt: number;
@@ -208,6 +257,15 @@ export interface GitFileStatus {
   staged: boolean;
 }
 
+export interface GitDiffFile {
+  path: string;
+  status: 'M' | 'A' | 'U' | 'D' | 'R';
+  staged: boolean;
+  additions: number;
+  deletions: number;
+  hunks: string;
+}
+
 export interface GitStatusResult {
   isRepo: boolean;
   branch: string;
@@ -274,6 +332,11 @@ export interface AppSettings {
   agentRequireApprovalForDelete: boolean;
   agentRequireApprovalForTerminal: boolean;
   agentMaxIterations: number;
+  executionPolicy: ExecutionPolicy;
+  interfaceLayout: InterfaceLayout;
+  overviewOpenByDefault: boolean;
+  commandAllowlist: string[];
+  commandDenylist: string[];
   customRules: string;
   leftSidebarWidth: number;
   rightPanelWidth: number;
@@ -351,12 +414,33 @@ export interface AntigravityAPI {
     detectScripts: () => Promise<Array<{ name: string; command: string; source: string }>>;
     onFsChanged: (cb: (event: { root: string; filename: string }) => void) => () => void;
   };
+  // Projects
+  projects: {
+    list: () => Promise<ProjectRecord[]>;
+    create: (rootPath: string, name?: string) => Promise<ProjectRecord>;
+    update: (project: ProjectRecord) => Promise<ProjectRecord>;
+    delete: (id: string) => Promise<void>;
+  };
+  // Automations
+  automations: {
+    list: () => Promise<AutomationRecord[]>;
+    upsert: (record: Partial<AutomationRecord> & { name: string; prompt: string }) => Promise<AutomationRecord>;
+    delete: (id: string) => Promise<void>;
+    toggle: (id: string, enabled: boolean) => Promise<AutomationRecord | null>;
+    runNow: (id: string) => Promise<{ ok: boolean; conversationId?: string; error?: string }>;
+    onUpdated: (cb: (record: AutomationRecord) => void) => () => void;
+  };
   // Git Source Control
   git: {
     status: () => Promise<GitStatusResult>;
     diff: (filePath?: string) => Promise<string>;
+    detailedDiff: (mode?: 'uncommitted' | 'branch') => Promise<{ isRepo: boolean; branch: string; files: GitDiffFile[]; totalAdditions: number; totalDeletions: number }>;
     stageAll: () => Promise<{ ok: boolean; error?: string }>;
+    stageFile: (relPath: string) => Promise<{ ok: boolean; error?: string }>;
+    unstageFile: (relPath: string) => Promise<{ ok: boolean; error?: string }>;
+    discardFile: (relPath: string, status?: string) => Promise<{ ok: boolean; error?: string }>;
     commit: (message: string) => Promise<{ ok: boolean; output?: string; error?: string }>;
+    commitWithOptions: (message: string, opts?: { amend?: boolean; includeUnstaged?: boolean }) => Promise<{ ok: boolean; output?: string; error?: string }>;
     push: () => Promise<{ ok: boolean; output?: string; error?: string }>;
   };
   // Terminal & Ports
@@ -379,8 +463,11 @@ export interface AntigravityAPI {
   // Multi-Agent Manager
   agents: {
     list: () => Promise<AgentRecord[]>;
-    create: (input: { name?: string; task?: string; provider?: ProviderId; model?: string; mode?: AgentMode }) => Promise<AgentRecord>;
-    sendMessage: (agentId: string, content: string, opts?: { attachments?: ChatAttachment[]; provider?: ProviderId; model?: string; mode?: AgentMode }) => Promise<{ ok: boolean; error?: string }>;
+    create: (input: { name?: string; task?: string; provider?: ProviderId; model?: string; mode?: AgentMode; executionPolicy?: ExecutionPolicy; workspaceRoot?: string }) => Promise<AgentRecord>;
+    sendMessage: (agentId: string, content: string, opts?: { attachments?: ChatAttachment[]; provider?: ProviderId; model?: string; mode?: AgentMode; executionPolicy?: ExecutionPolicy }) => Promise<{ ok: boolean; error?: string }>;
+    fork: (agentId: string, upToMessageIndex?: number) => Promise<AgentRecord | null>;
+    rename: (agentId: string, title: string) => Promise<AgentRecord | null>;
+    togglePin: (agentId: string) => Promise<AgentRecord | null>;
     pause: (agentId: string) => Promise<void>;
     resume: (agentId: string) => Promise<void>;
     stop: (agentId: string) => Promise<void>;

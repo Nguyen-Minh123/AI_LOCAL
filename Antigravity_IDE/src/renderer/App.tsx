@@ -1,92 +1,78 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
-  AgentLogEntry,
-  AgentMode,
   AgentRecord,
   AppSettings,
   ArtifactRecord,
+  AutomationRecord,
   ChatAttachment,
-  FileLockInfo,
+  DiffLineComment,
+  ExecutionPolicy,
   FileNode,
   GpuStats,
   ModelInfo,
-  ProblemItem,
+  ProjectRecord,
   ProviderId,
 } from '@shared/types';
 import { DEFAULT_SETTINGS } from '@shared/constants';
-import { BottomTab, CenterTabKind, EditorTab, SidebarView, basename } from './stores/ideStore';
-import { TopNavBar } from './components/layout/TopNavBar';
-import { CommandPalette } from './components/layout/CommandPalette';
-import { LeftSidebar } from './components/sidebar/LeftSidebar';
-import { EditorArea } from './components/editor/EditorArea';
-import { IntegratedBrowser } from './components/browser/IntegratedBrowser';
-import { ArtifactsPanel } from './components/artifacts/ArtifactsPanel';
-import { RightAgentPanel } from './components/agent-manager/RightAgentPanel';
-import { AgentManagerView } from './components/agent-manager/AgentManagerView';
-import { BottomPanel } from './components/terminal/BottomPanel';
+import { AppTopBar } from './components/layout/AppTopBar';
+import { AppLeftSidebar, MainPage } from './components/sidebar/AppLeftSidebar';
+import { ChatCanvas } from './components/chat/ChatCanvas';
+import { OverviewCard } from './components/chat/OverviewCard';
+import { SidePanel, SidePanelTab } from './components/sidepanel/SidePanel';
+import { AutomationsPage } from './components/pages/AutomationsPage';
+import { PluginsPage } from './components/pages/PluginsPage';
+import { SearchModal } from './components/layout/SearchModal';
 import { SettingsModal } from './components/settings/SettingsModal';
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [workspaceRoot, setWorkspaceRoot] = useState('');
-  const [recentWorkspaces, setRecentWorkspaces] = useState<string[]>([]);
-  const [tree, setTree] = useState<FileNode[]>([]);
+  const [fileTree, setFileTree] = useState<FileNode[]>([]);
+  const [conversations, setConversations] = useState<AgentRecord[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [splitConvId, setSplitConvId] = useState<string | null>(null);
+  const [artifacts, setArtifacts] = useState<ArtifactRecord[]>([]);
+  const [automations, setAutomations] = useState<AutomationRecord[]>([]);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [ollamaOnline, setOllamaOnline] = useState(false);
   const [gpu, setGpu] = useState<GpuStats | null>(null);
   const [previewUrl, setPreviewUrl] = useState('http://127.0.0.1:3099');
+  const [gitCounts, setGitCounts] = useState({ add: 0, del: 0 });
   const [maximized, setMaximized] = useState(false);
 
-  // Panel visibility & sizing
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
-  const [bottomOpen, setBottomOpen] = useState(true);
-  const [leftWidth, setLeftWidth] = useState(250);
-  const [rightWidth, setRightWidth] = useState(370);
-  const [bottomHeight, setBottomHeight] = useState(210);
-  const [sidebarView, setSidebarView] = useState<SidebarView>('explorer');
-  const [bottomTab, setBottomTab] = useState<BottomTab>('terminal');
-  const [splitEnabled, setSplitEnabled] = useState(false);
+  // Navigation & layout
+  const [activePage, setActivePage] = useState<MainPage>('chat');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(258);
+  const [overviewOpen, setOverviewOpen] = useState(true);
+  const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const [sidePanelMaximized, setSidePanelMaximized] = useState(false);
+  const [sidePanelWidth, setSidePanelWidth] = useState(520);
+  const [sideTabs, setSideTabs] = useState<SidePanelTab[]>([]);
+  const [activeSideTabId, setActiveSideTabId] = useState<string | null>(null);
 
-  // Editor & Tabs
-  const [tabs, setTabs] = useState<EditorTab[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [centerView, setCenterView] = useState<CenterTabKind>('file');
   const [navHistory, setNavHistory] = useState<string[]>([]);
-  const [navIndex, setNavIndex] = useState(-1);
-
-  // Diagnostics / Output / Logs / Artifacts / Agents
-  const [problemsMap, setProblemsMap] = useState<Record<string, ProblemItem[]>>({});
-  const [outputLines, setOutputLines] = useState<string[]>(['MinhPhe studio — Antigravity IDE initialized.']);
-  const [agents, setAgents] = useState<AgentRecord[]>([]);
-  const [activeAgentId, setActiveAgentId] = useState<string | null>(null);
-  const [agentLogs, setAgentLogs] = useState<AgentLogEntry[]>([]);
-  const [locks, setLocks] = useState<FileLockInfo[]>([]);
-  const [artifacts, setArtifacts] = useState<ArtifactRecord[]>([]);
-
-  // Overlays & cross-panel triggers
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [navIdx, setNavIdx] = useState(-1);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [externalBrowserUrl, setExternalBrowserUrl] = useState<string | null>(null);
+  const [reviewComments, setReviewComments] = useState<DiffLineComment[]>([]);
   const [draftInjection, setDraftInjection] = useState<string | null>(null);
-  const [pendingCmd, setPendingCmd] = useState<{ cmd: string; seq: number } | null>(null);
 
-  const dragRef = useRef<{ kind: 'left' | 'right' | 'bottom'; startX: number; startY: number; startSize: number } | null>(null);
-
-  const pushOutput = useCallback((line: string) => {
-    setOutputLines((prev) => [...prev.slice(-200), `[${new Date().toLocaleTimeString()}] ${line}`]);
-  }, []);
+  const dragRef = useRef<{ kind: 'sidebar' | 'sidepanel'; startX: number; startSize: number } | null>(null);
 
   const refreshStatus = useCallback(async () => {
     try {
-      const [st, mods] = await Promise.all([
+      const [st, mods, gd] = await Promise.all([
         window.antigravity.ai.getStatus(),
         window.antigravity.ai.listModels(),
+        window.antigravity.git.detailedDiff('uncommitted'),
       ]);
       setOllamaOnline(st.ollamaOnline);
       setGpu(st.gpu);
       setPreviewUrl(st.previewUrl);
       setModels(mods);
+      setGitCounts({ add: gd.totalAdditions, del: gd.totalDeletions });
     } catch {
       // ignore
     }
@@ -94,61 +80,74 @@ export const App: React.FC = () => {
 
   const refreshTree = useCallback(async () => {
     const t = await window.antigravity.fs.getTree();
-    setTree(t);
+    setFileTree(t);
   }, []);
 
-  const loadWorkspace = useCallback(async (dirPath: string) => {
-    const res = await window.antigravity.fs.openWorkspace(dirPath);
+  const selectProject = useCallback(async (rootPath: string) => {
+    const res = await window.antigravity.fs.openWorkspace(rootPath);
     if (res.ok) {
       setWorkspaceRoot(res.root);
-      setTree(res.tree);
-      setRecentWorkspaces(await window.antigravity.fs.getRecentWorkspaces());
+      setFileTree(res.tree);
       setArtifacts(await window.antigravity.artifacts.list(res.root));
-      pushOutput(`Opened workspace: ${res.root}`);
-    } else {
-      pushOutput(`Failed to open workspace: ${res.error}`);
+      const existingProjs = await window.antigravity.projects.list();
+      if (!existingProjs.some((p) => p.rootPath.toLowerCase() === res.root.toLowerCase())) {
+        await window.antigravity.projects.create(res.root);
+      }
+      setProjects(await window.antigravity.projects.list());
+      refreshStatus();
     }
-  }, [pushOutput]);
+  }, [refreshStatus]);
+
+  const handlePickFolder = useCallback(async () => {
+    const picked = await window.antigravity.fs.pickFolder();
+    if (picked) {
+      await selectProject(picked);
+    }
+  }, [selectProject]);
 
   // Initial hydration
   useEffect(() => {
     const init = async () => {
-      const [cfg, recents, agList, logs, lockList, isMax] = await Promise.all([
+      const [cfg, projList, convList, autoList, isMax] = await Promise.all([
         window.antigravity.settings.getAll(),
-        window.antigravity.fs.getRecentWorkspaces(),
+        window.antigravity.projects.list(),
         window.antigravity.agents.list(),
-        window.antigravity.agents.getLogs(),
-        window.antigravity.agents.getLocks(),
+        window.antigravity.automations.list(),
         window.antigravity.window.isMaximized(),
       ]);
       setSettings(cfg);
-      setLeftWidth(cfg.leftSidebarWidth || 250);
-      setRightWidth(cfg.rightPanelWidth || 370);
-      setBottomHeight(cfg.bottomPanelHeight || 210);
-      setRecentWorkspaces(recents);
-      setAgentLogs(logs);
-      setLocks(lockList);
+      setOverviewOpen(cfg.overviewOpenByDefault ?? true);
+      setProjects(projList);
+      setAutomations(autoList);
       setMaximized(isMax);
       document.documentElement.setAttribute('data-theme', cfg.theme);
 
       if (cfg.lastWorkspace) {
         setWorkspaceRoot(cfg.lastWorkspace);
-        setTree(await window.antigravity.fs.getTree(cfg.lastWorkspace));
+        setFileTree(await window.antigravity.fs.getTree(cfg.lastWorkspace));
         setArtifacts(await window.antigravity.artifacts.list(cfg.lastWorkspace));
+        if (projList.length === 0) {
+          const p = await window.antigravity.projects.create(cfg.lastWorkspace);
+          setProjects([p]);
+        }
       }
 
-      if (agList.length > 0) {
-        setAgents(agList);
-        setActiveAgentId(agList[0].id);
+      if (convList.length > 0) {
+        setConversations(convList);
+        setActiveConvId(convList[0].id);
+        setNavHistory([convList[0].id]);
+        setNavIdx(0);
       } else {
         const created = await window.antigravity.agents.create({
-          name: 'Agent 1',
+          name: 'New Conversation',
           provider: cfg.defaultProvider,
           model: cfg.defaultModel,
-          mode: 'agent',
+          executionPolicy: cfg.executionPolicy,
         });
-        setAgents([created]);
-        setActiveAgentId(created.id);
+        setConversations([created]);
+        setActiveConvId(created.id);
+        setNavHistory([created.id]);
+        setNavIdx(0);
       }
 
       await refreshStatus();
@@ -158,13 +157,34 @@ export const App: React.FC = () => {
     return () => clearInterval(timer);
   }, [refreshStatus]);
 
-  // IPC Event Subscriptions
+  // Helper to open/focus a tab in the Side Panel
+  const openSideTab = useCallback((tab: Omit<SidePanelTab, 'id'>) => {
+    setSidePanelOpen(true);
+    setSideTabs((prev) => {
+      // Reuse singleton review/browser/artifact tabs when identical
+      const existing = prev.find(
+        (t) =>
+          (tab.kind === 'review' && t.kind === 'review') ||
+          (tab.kind === 'artifact' && t.kind === 'artifact' && t.artifact?.id === tab.artifact?.id) ||
+          (tab.kind === 'browser' && t.kind === 'browser' && t.url === tab.url)
+      );
+      if (existing) {
+        setActiveSideTabId(existing.id);
+        return prev;
+      }
+      const next: SidePanelTab = { ...tab, id: `stab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` };
+      setActiveSideTabId(next.id);
+      return [...prev, next];
+    });
+  }, []);
+
+  // IPC event subscriptions
   useEffect(() => {
     const offs = [
       window.antigravity.window.onMaximizedChange(setMaximized),
       window.antigravity.fs.onFsChanged(() => refreshTree()),
       window.antigravity.agents.onUpdated((ag) => {
-        setAgents((prev) => {
+        setConversations((prev) => {
           const idx = prev.findIndex((x) => x.id === ag.id);
           if (idx === -1) return [ag, ...prev];
           const copy = [...prev];
@@ -173,60 +193,44 @@ export const App: React.FC = () => {
         });
       }),
       window.antigravity.agents.onDeleted((id) => {
-        setAgents((prev) => {
+        setConversations((prev) => {
           const next = prev.filter((x) => x.id !== id);
-          if (activeAgentId === id) setActiveAgentId(next[0]?.id || null);
+          if (activeConvId === id) setActiveConvId(next[0]?.id || null);
+          if (splitConvId === id) setSplitConvId(null);
           return next;
         });
       }),
-      window.antigravity.agents.onLog((entry) => {
-        setAgentLogs((prev) => [...prev.slice(-299), entry]);
-      }),
-      window.antigravity.agents.onLocksChanged(setLocks),
       window.antigravity.artifacts.onCreated((art) => {
         setArtifacts((prev) => [art, ...prev.filter((a) => a.id !== art.id)]);
       }),
+      window.antigravity.automations.onUpdated((rec) => {
+        setAutomations((prev) => {
+          const idx = prev.findIndex((x) => x.id === rec.id);
+          if (idx === -1) return [rec, ...prev];
+          const copy = [...prev];
+          copy[idx] = rec;
+          return copy;
+        });
+      }),
       window.antigravity.browser.onOpenUrl((evt) => {
-        setExternalBrowserUrl(evt.url);
-        setCenterView('browser');
+        openSideTab({ kind: 'browser', title: 'Browser', url: evt.url });
       }),
     ];
     return () => offs.forEach((fn) => fn());
-  }, [refreshTree, activeAgentId]);
+  }, [refreshTree, activeConvId, splitConvId, openSideTab]);
 
-  // Global keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'p' || e.key.toLowerCase() === 'k')) {
-        e.preventDefault();
-        setPaletteOpen((v) => !v);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
-        e.preventDefault();
-        setLeftOpen((v) => !v);
-      } else if ((e.ctrlKey || e.metaKey) && e.key === '`') {
-        e.preventDefault();
-        setBottomOpen((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  // Resizable panel mouse listeners
+  // Drag splitters
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       const d = dragRef.current;
       if (!d) return;
-      if (d.kind === 'left') {
-        setLeftWidth(Math.max(170, Math.min(500, d.startSize + (e.clientX - d.startX))));
-      } else if (d.kind === 'right') {
-        setRightWidth(Math.max(280, Math.min(680, d.startSize - (e.clientX - d.startX))));
-      } else if (d.kind === 'bottom') {
-        setBottomHeight(Math.max(110, Math.min(520, d.startSize - (e.clientY - d.startY))));
+      if (d.kind === 'sidebar') {
+        setSidebarWidth(Math.max(200, Math.min(420, d.startSize + (e.clientX - d.startX))));
+      } else if (d.kind === 'sidepanel') {
+        setSidePanelWidth(Math.max(320, Math.min(900, d.startSize - (e.clientX - d.startX))));
       }
     };
     const onUp = () => {
-      if (!dragRef.current) return;
       dragRef.current = null;
       document.body.style.cursor = '';
     };
@@ -238,399 +242,431 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Global keyboard shortcuts matching Antigravity App
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'p')) {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setSidePanelOpen((v) => !v);
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setSidebarOpen((v) => !v);
+      } else if (mod && e.altKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        setOverviewOpen((v) => !v);
+      } else if (mod && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        openSideTab({ kind: 'newtab', title: 'New Tab' });
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        if (sidePanelOpen) setSidePanelMaximized((v) => !v);
+      } else if (mod && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        openSideTab({ kind: 'terminal', title: 'Terminal' });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openSideTab, sidePanelOpen]);
+
   const updateSettings = useCallback(async (partial: Partial<AppSettings>) => {
     const next = await window.antigravity.settings.update(partial);
     setSettings(next);
-    if (partial.theme) {
-      document.documentElement.setAttribute('data-theme', partial.theme);
-    }
+    if (partial.theme) document.documentElement.setAttribute('data-theme', partial.theme);
   }, []);
 
-  const handlePickFolder = async () => {
-    const picked = await window.antigravity.fs.pickFolder();
-    if (picked) await loadWorkspace(picked);
+  const selectConversation = (id: string) => {
+    setActiveConvId(id);
+    setActivePage('chat');
+    setNavHistory((prev) => [...prev.slice(0, navIdx + 1), id]);
+    setNavIdx((v) => v + 1);
   };
 
-  const openFile = useCallback(async (filePath: string) => {
-    const existing = tabs.find((t) => t.filePath.toLowerCase() === filePath.toLowerCase());
-    if (existing) {
-      setActiveTabId(existing.id);
-      setCenterView('file');
-      return;
+  const newConversation = async (projRoot?: string) => {
+    const conv = await window.antigravity.agents.create({
+      name: 'New Conversation',
+      provider: settings.defaultProvider,
+      model: settings.defaultModel,
+      executionPolicy: settings.executionPolicy,
+      workspaceRoot: projRoot || workspaceRoot,
+    });
+    setConversations((prev) => [conv, ...prev]);
+    selectConversation(conv.id);
+    if (projRoot && projRoot !== workspaceRoot) {
+      await selectProject(projRoot);
     }
-    const res = await window.antigravity.fs.readFile(filePath);
-    if (!res.ok) {
-      pushOutput(`Cannot open ${filePath}: ${res.error}`);
-      return;
-    }
-    const newTab: EditorTab = {
-      id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: res.name || basename(filePath),
-      filePath: res.path,
-      kind: res.kind,
-      language: res.language,
-      content: res.content,
-      originalContent: res.content,
-      dirty: false,
-      dataUrl: res.dataUrl,
-      mimeType: res.mimeType,
-      pages: res.pages,
-    };
-    setTabs((prev) => [...prev, newTab]);
-    setActiveTabId(newTab.id);
-    setCenterView('file');
-    setNavHistory((prev) => [...prev.slice(0, navIndex + 1), filePath]);
-    setNavIndex((v) => v + 1);
-  }, [tabs, navIndex, pushOutput]);
+  };
 
-  const closeTab = (id: string) => {
-    setTabs((prev) => {
+  const activeConv = conversations.find((c) => c.id === activeConvId) || conversations[0] || null;
+  const splitConv = splitConvId ? conversations.find((c) => c.id === splitConvId) || null : null;
+
+  const sendToConversation = async (
+    targetConv: AgentRecord | null,
+    content: string,
+    opts: { attachments: ChatAttachment[]; provider: ProviderId; model: string; executionPolicy: ExecutionPolicy }
+  ) => {
+    let conv = targetConv;
+    if (!conv) {
+      conv = await window.antigravity.agents.create({
+        name: 'New Conversation',
+        provider: opts.provider,
+        model: opts.model,
+        executionPolicy: opts.executionPolicy,
+        workspaceRoot,
+      });
+      setConversations((prev) => [conv!, ...prev]);
+      setActiveConvId(conv.id);
+    }
+    await window.antigravity.agents.sendMessage(conv.id, content, {
+      attachments: opts.attachments,
+      provider: opts.provider,
+      model: opts.model,
+      executionPolicy: opts.executionPolicy,
+      mode: opts.executionPolicy === 'plan-only' ? 'plan' : 'agent',
+    });
+  };
+
+  const handleCloseSideTab = (id: string) => {
+    setSideTabs((prev) => {
       const next = prev.filter((t) => t.id !== id);
-      if (activeTabId === id) {
-        setActiveTabId(next[next.length - 1]?.id || null);
+      if (next.length === 0) {
+        setSidePanelOpen(false);
+        setSidePanelMaximized(false);
+        setActiveSideTabId(null);
+      } else if (activeSideTabId === id) {
+        setActiveSideTabId(next[next.length - 1].id);
       }
       return next;
     });
   };
 
-  const saveTab = async (id: string) => {
-    const t = tabs.find((x) => x.id === id);
-    if (!t || t.kind !== 'text') return;
-    const res = await window.antigravity.fs.writeFile(t.filePath, t.content);
-    if (res.ok) {
-      setTabs((prev) => prev.map((x) => (x.id === id ? { ...x, dirty: false, originalContent: x.content } : x)));
-      pushOutput(`Saved ${t.title}`);
-    } else {
-      pushOutput(`Save failed for ${t.title}: ${res.error}`);
-    }
-  };
-
-  const createAgent = async () => {
-    const ag = await window.antigravity.agents.create({
-      provider: settings.defaultProvider,
-      model: settings.defaultModel,
-      mode: 'agent',
-    });
-    setAgents((prev) => [ag, ...prev]);
-    setActiveAgentId(ag.id);
-    setRightOpen(true);
-  };
-
-  const createAndRunAgent = async (input: {
-    name: string;
-    task: string;
-    provider: ProviderId;
-    model: string;
-    mode: AgentMode;
-  }) => {
-    const ag = await window.antigravity.agents.create(input);
-    setAgents((prev) => [ag, ...prev]);
-    setActiveAgentId(ag.id);
-    setRightOpen(true);
-    if (input.task) {
-      await window.antigravity.agents.sendMessage(ag.id, input.task, {
-        provider: input.provider,
-        model: input.model,
-        mode: input.mode,
-      });
-    }
-  };
-
-  const allProblems = Object.values(problemsMap).flat();
-  const runningAgentCount = agents.filter((a) =>
-    ['working', 'planning', 'running_tools', 'waiting_approval', 'reviewing'].includes(a.state)
-  ).length;
-  const activeAgent = agents.find((a) => a.id === activeAgentId) || agents[0];
-  const activeModelName =
-    models.find((m) => m.id === (activeAgent?.model || settings.defaultModel))?.name ||
-    activeAgent?.model ||
-    settings.defaultModel;
-
   return (
-    <div className="h-screen w-screen flex flex-col bg-ide-bg text-ide-text overflow-hidden">
-      <TopNavBar
-        workspaceRoot={workspaceRoot}
-        recentWorkspaces={recentWorkspaces}
-        onPickFolder={handlePickFolder}
-        onOpenRecent={loadWorkspace}
-        canGoBack={navIndex > 0}
-        canGoForward={navIndex < navHistory.length - 1}
+    <div className="h-screen w-screen flex flex-col bg-ide-editor text-ide-text overflow-hidden">
+      <AppTopBar
+        projectPath={activeConv?.workspaceRoot || workspaceRoot}
+        conversationTitle={activeConv?.name || 'New Conversation'}
+        sidebarOpen={sidebarOpen}
+        overviewOpen={overviewOpen}
+        sidePanelOpen={sidePanelOpen}
+        canGoBack={navIdx > 0}
+        canGoForward={navIdx < navHistory.length - 1}
+        maximized={maximized}
+        language={settings.language}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        onToggleOverview={() => setOverviewOpen((v) => !v)}
+        onToggleSidePanel={() => {
+          if (!sidePanelOpen && sideTabs.length === 0) {
+            openSideTab({ kind: 'newtab', title: 'New Tab' });
+          } else {
+            setSidePanelOpen((v) => !v);
+          }
+        }}
         onGoBack={() => {
-          if (navIndex > 0) {
-            const target = navHistory[navIndex - 1];
-            setNavIndex(navIndex - 1);
-            openFile(target);
+          if (navIdx > 0) {
+            const target = navHistory[navIdx - 1];
+            setNavIdx(navIdx - 1);
+            setActiveConvId(target);
+            setActivePage('chat');
           }
         }}
         onGoForward={() => {
-          if (navIndex < navHistory.length - 1) {
-            const target = navHistory[navIndex + 1];
-            setNavIndex(navIndex + 1);
-            openFile(target);
+          if (navIdx < navHistory.length - 1) {
+            const target = navHistory[navIdx + 1];
+            setNavIdx(navIdx + 1);
+            setActiveConvId(target);
+            setActivePage('chat');
           }
         }}
-        onOpenCommandPalette={() => setPaletteOpen(true)}
-        activeModelName={activeModelName}
-        ollamaOnline={ollamaOnline}
-        gpu={gpu}
-        onUnloadVram={async () => {
-          await window.antigravity.ai.unloadVram();
-          pushOutput('Unloaded local Ollama models to free RTX 5060 VRAM.');
-          refreshStatus();
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenFolder={handlePickFolder}
+        onRenameConversation={async (title) => {
+          if (!activeConv) return;
+          await window.antigravity.agents.rename(activeConv.id, title);
         }}
-        leftOpen={leftOpen}
-        bottomOpen={bottomOpen}
-        rightOpen={rightOpen}
-        onToggleLeft={() => setLeftOpen((v) => !v)}
-        onToggleBottom={() => setBottomOpen((v) => !v)}
-        onToggleRight={() => setRightOpen((v) => !v)}
-        onOpenBrowserTab={() => setCenterView('browser')}
-        onOpenArtifactsTab={() => setCenterView('artifacts')}
-        onOpenAgentManagerTab={() => setCenterView('agent-manager')}
-        language={settings.language}
-        onToggleLanguage={() => updateSettings({ language: settings.language === 'vi' ? 'en' : 'vi' })}
+        onForkConversation={async () => {
+          if (!activeConv) return;
+          const forked = await window.antigravity.agents.fork(activeConv.id);
+          if (forked) selectConversation(forked.id);
+        }}
+        onSplitRight={() => {
+          if (!activeConv) return;
+          if (splitConvId) setSplitConvId(null);
+          else setSplitConvId(activeConv.id);
+        }}
+        onDeleteConversation={async () => {
+          if (!activeConv) return;
+          await window.antigravity.agents.delete(activeConv.id);
+        }}
         onOpenSettings={() => setSettingsOpen(true)}
-        maximized={maximized}
+        onNewConversation={() => newConversation()}
       />
 
-      {/* Middle 3-Column IDE Workspace */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        <LeftSidebar
-          activeView={sidebarView}
-          onSelectView={(v) => {
-            if (v === sidebarView && leftOpen && v !== 'agents') {
-              setLeftOpen(false);
-            } else {
-              setSidebarView(v);
-              setLeftOpen(true);
-            }
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
+        <AppLeftSidebar
+          open={sidebarOpen}
+          width={sidebarWidth}
+          activePage={activePage}
+          onSelectPage={setActivePage}
+          projects={projects}
+          activeProjectPath={workspaceRoot}
+          onSelectProject={selectProject}
+          onAddProjectFolder={handlePickFolder}
+          conversations={conversations}
+          activeConversationId={activeConv?.id || null}
+          onSelectConversation={selectConversation}
+          onNewConversation={newConversation}
+          onPinConversation={(id) => window.antigravity.agents.togglePin(id)}
+          onForkConversation={async (id) => {
+            const forked = await window.antigravity.agents.fork(id);
+            if (forked) selectConversation(forked.id);
           }}
-          workspaceRoot={workspaceRoot}
-          tree={tree}
-          onRefreshTree={refreshTree}
-          onPickFolder={handlePickFolder}
-          onOpenFile={openFile}
-          onRunCommandInTerminal={(cmd) => {
-            setBottomOpen(true);
-            setBottomTab('terminal');
-            setPendingCmd((prev) => ({ cmd, seq: (prev?.seq || 0) + 1 }));
+          onSplitConversation={(id) => {
+            setSplitConvId(id);
+            setActivePage('chat');
           }}
-          onOpenBrowserUrl={(url) => {
-            setExternalBrowserUrl(url);
-            setCenterView('browser');
+          onDeleteConversation={(id) => window.antigravity.agents.delete(id)}
+          ollamaOnline={ollamaOnline}
+          gpu={gpu}
+          onUnloadVram={async () => {
+            await window.antigravity.ai.unloadVram();
+            refreshStatus();
           }}
-          onOpenAgentManagerTab={() => setCenterView('agent-manager')}
-          settings={settings}
-          onUpdateSettings={updateSettings}
+          theme={settings.theme}
+          onToggleTheme={() =>
+            updateSettings({ theme: settings.theme === 'light' ? 'antigravity-dark' : 'light' })
+          }
           language={settings.language}
-          agentCountRunning={runningAgentCount}
-          width={leftWidth}
-          open={leftOpen}
+          onToggleLanguage={() =>
+            updateSettings({ language: settings.language === 'vi' ? 'en' : 'vi' })
+          }
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        {leftOpen && (
+        {sidebarOpen && (
           <div
             className="splitter-v"
             onMouseDown={(e) => {
-              dragRef.current = { kind: 'left', startX: e.clientX, startY: e.clientY, startSize: leftWidth };
+              dragRef.current = { kind: 'sidebar', startX: e.clientX, startSize: sidebarWidth };
               document.body.style.cursor = 'col-resize';
             }}
           />
         )}
 
-        {/* Center Editor + Bottom Panel Stack */}
-        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-hidden">
-            <EditorArea
-              tabs={tabs}
-              activeTabId={activeTabId}
-              activeView={centerView}
-              splitEnabled={splitEnabled}
-              onToggleSplit={() => setSplitEnabled((v) => !v)}
-              onSelectTab={setActiveTabId}
-              onCloseTab={closeTab}
-              onChangeContent={(id, val) => {
-                setTabs((prev) =>
-                  prev.map((t) => (t.id === id ? { ...t, content: val, dirty: val !== t.originalContent } : t))
-                );
-              }}
-              onSaveTab={saveTab}
-              onSelectView={setCenterView}
-              onProblemsUpdate={(fp, items) => {
-                setProblemsMap((prev) => ({ ...prev, [fp]: items }));
-              }}
-              onSendOcrToAgent={(fileName, text) => {
-                setRightOpen(true);
-                setDraftInjection(`Analyze the extracted content from "${fileName}":\n\n${text.slice(0, 6000)}`);
-              }}
-              settings={settings}
-              language={settings.language}
-              workspaceRoot={workspaceRoot}
-              onOpenFolder={handlePickFolder}
-              browserSlot={
-                <IntegratedBrowser
-                  homeUrl={settings.browserHomeUrl || previewUrl}
-                  language={settings.language}
-                  externalUrl={externalBrowserUrl}
-                  onArtifactCreated={(art) => {
-                    setArtifacts((prev) => [art, ...prev.filter((x) => x.id !== art.id)]);
-                  }}
-                  onSendInspectionToAgent={(summary) => {
-                    setRightOpen(true);
-                    setDraftInjection(summary);
-                  }}
-                />
-              }
-              artifactsSlot={
-                <ArtifactsPanel
-                  artifacts={artifacts}
-                  language={settings.language}
-                  onUpdateStatus={async (id, status) => {
-                    const updated = await window.antigravity.artifacts.updateStatus(id, status);
-                    if (updated) {
-                      setArtifacts((prev) => prev.map((a) => (a.id === id ? updated : a)));
-                    }
-                  }}
-                  onDelete={async (id) => {
-                    await window.antigravity.artifacts.delete(id);
-                    setArtifacts((prev) => prev.filter((a) => a.id !== id));
-                  }}
-                  onProceedPlan={(art) => {
-                    if (!activeAgent) return;
-                    setRightOpen(true);
-                    window.antigravity.agents.sendMessage(
-                      activeAgent.id,
-                      `Proceed with implementing this approved plan using real tool calls:\n\n${art.content}`,
-                      { mode: 'agent' }
-                    );
-                  }}
-                />
-              }
-              agentManagerSlot={
-                <AgentManagerView
-                  agents={agents}
-                  locks={locks}
-                  models={models}
-                  language={settings.language}
-                  defaultProvider={settings.defaultProvider}
-                  defaultModel={settings.defaultModel}
-                  onCreateAndRun={createAndRunAgent}
-                  onOpenInPanel={(id) => {
-                    setActiveAgentId(id);
-                    setRightOpen(true);
-                  }}
-                  onPause={(id) => window.antigravity.agents.pause(id)}
-                  onResume={(id) => window.antigravity.agents.resume(id)}
-                  onStop={(id) => window.antigravity.agents.stop(id)}
-                  onDelete={(id) => window.antigravity.agents.delete(id)}
-                />
-              }
-            />
-          </div>
-
-          {bottomOpen && (
-            <div
-              className="splitter-h"
-              onMouseDown={(e) => {
-                dragRef.current = { kind: 'bottom', startX: e.clientX, startY: e.clientY, startSize: bottomHeight };
-                document.body.style.cursor = 'row-resize';
-              }}
-            />
-          )}
-
-          <BottomPanel
-            open={bottomOpen}
-            height={bottomHeight}
-            activeTab={bottomTab}
-            onSelectTab={setBottomTab}
-            language={settings.language}
-            workspaceRoot={workspaceRoot}
-            defaultShell={settings.terminalShell}
-            problems={allProblems}
-            outputLines={outputLines}
-            agentLogs={agentLogs}
-            onClearOutput={() => setOutputLines([])}
-            onOpenFileAt={openFile}
-            onOpenBrowserUrl={(url) => {
-              setExternalBrowserUrl(url);
-              setCenterView('browser');
-            }}
-            pendingCommand={pendingCmd}
-          />
-        </div>
-
-        {rightOpen && (
-          <div
-            className="splitter-v"
-            onMouseDown={(e) => {
-              dragRef.current = { kind: 'right', startX: e.clientX, startY: e.clientY, startSize: rightWidth };
-              document.body.style.cursor = 'col-resize';
-            }}
-          />
-        )}
-
-        {rightOpen && (
-          <RightAgentPanel
-            agents={agents}
-            activeAgentId={activeAgentId}
-            onSelectAgent={setActiveAgentId}
-            onCreateAgent={createAgent}
+        {/* Main Center Surface */}
+        {activePage === 'automations' ? (
+          <AutomationsPage
+            automations={automations}
+            projects={projects}
             models={models}
             language={settings.language}
-            width={rightWidth}
-            onSendMessage={(agentId, content, opts) => {
-              window.antigravity.agents.sendMessage(agentId, content, opts);
-            }}
-            onPause={(id) => window.antigravity.agents.pause(id)}
-            onResume={(id) => window.antigravity.agents.resume(id)}
-            onStop={(id) => window.antigravity.agents.stop(id)}
-            onResolveApproval={(aprId, ok) => window.antigravity.agents.resolveApproval(aprId, ok)}
-            onDiffDecision={async (diffId, decision) => {
-              await window.antigravity.agents.applyDiffDecision(diffId, decision);
-              refreshTree();
-            }}
-            onOpenFile={openFile}
             defaultProvider={settings.defaultProvider}
             defaultModel={settings.defaultModel}
-            draftInjection={draftInjection}
-            onClearDraftInjection={() => setDraftInjection(null)}
+            onUpsert={async (rec) => {
+              await window.antigravity.automations.upsert(rec);
+              setAutomations(await window.antigravity.automations.list());
+            }}
+            onToggle={(id, enabled) => window.antigravity.automations.toggle(id, enabled)}
+            onDelete={async (id) => {
+              await window.antigravity.automations.delete(id);
+              setAutomations(await window.antigravity.automations.list());
+            }}
+            onRunNow={async (id) => {
+              const res = await window.antigravity.automations.runNow(id);
+              if (res.ok && res.conversationId) selectConversation(res.conversationId);
+            }}
+            onOpenConversation={selectConversation}
+          />
+        ) : activePage === 'plugins' ? (
+          <PluginsPage
+            settings={settings}
+            language={settings.language}
+            onUpdateSettings={updateSettings}
+            onTryPrompt={(prompt) => {
+              setActivePage('chat');
+              setDraftInjection(prompt);
+            }}
+          />
+        ) : (
+          <div className="flex-1 flex min-w-0 h-full overflow-hidden">
+            <ChatCanvas
+              conversation={activeConv}
+              artifacts={artifacts}
+              models={models}
+              workspaceRoot={workspaceRoot}
+              fileTree={fileTree}
+              language={settings.language}
+              reviewComments={reviewComments}
+              onClearReviewComment={(id) => setReviewComments((p) => p.filter((c) => c.id !== id))}
+              onSendMessage={(content, opts) => sendToConversation(activeConv, content, opts)}
+              onStop={() => activeConv && window.antigravity.agents.stop(activeConv.id)}
+              onResolveApproval={(aprId, ok) => window.antigravity.agents.resolveApproval(aprId, ok)}
+              onOpenArtifact={(art) => openSideTab({ kind: 'artifact', title: art.title.slice(0, 24), artifact: art })}
+              onProceedPlan={(art) =>
+                activeConv &&
+                window.antigravity.agents.sendMessage(
+                  activeConv.id,
+                  `Proceed with implementing this approved plan using real tool calls:\n\n${art.content}`,
+                  { mode: 'agent', executionPolicy: 'always-proceed' }
+                )
+              }
+              onOpenReview={() => openSideTab({ kind: 'review', title: 'Review' })}
+              onOpenFiles={() => openSideTab({ kind: 'files', title: 'Files' })}
+              onOpenTerminal={() => openSideTab({ kind: 'terminal', title: 'Terminal' })}
+              onOpenBrowser={() => openSideTab({ kind: 'browser', title: 'Browser', url: settings.browserHomeUrl || previewUrl })}
+              onOpenAutomations={() => setActivePage('automations')}
+              onOpenPlugins={() => setActivePage('plugins')}
+              onPickFolder={handlePickFolder}
+              onForkAt={async (msgIdx) => {
+                if (!activeConv) return;
+                const forked = await window.antigravity.agents.fork(activeConv.id, msgIdx);
+                if (forked) selectConversation(forked.id);
+              }}
+              onOpenCodeSnippet={(code, lang) =>
+                openSideTab({ kind: 'code', title: `snippet.${lang}`, codeContent: code, codeLang: lang })
+              }
+              defaultProvider={settings.defaultProvider}
+              defaultModel={settings.defaultModel}
+              defaultPolicy={settings.executionPolicy}
+              draftInjection={draftInjection}
+              onClearDraftInjection={() => setDraftInjection(null)}
+              compact={Boolean(splitConv || sidePanelOpen)}
+              overviewSlot={
+                !splitConv ? (
+                  <OverviewCard
+                    open={overviewOpen}
+                    layout={settings.interfaceLayout}
+                    language={settings.language}
+                    additions={gitCounts.add}
+                    deletions={gitCounts.del}
+                    artifacts={artifacts.filter((a) => !activeConv || !a.agentId || a.agentId === activeConv.id)}
+                    subagents={activeConv?.subagents || []}
+                    modifiedFiles={Array.from(new Set((activeConv?.diffs || []).map((d) => d.filePath)))}
+                    onOpenReview={() => openSideTab({ kind: 'review', title: 'Review' })}
+                    onOpenFiles={() => openSideTab({ kind: 'files', title: 'Files' })}
+                    onOpenTerminal={() => openSideTab({ kind: 'terminal', title: 'Terminal' })}
+                    onOpenBrowser={() => openSideTab({ kind: 'browser', title: 'Browser', url: settings.browserHomeUrl || previewUrl })}
+                    onOpenPlugins={() => setActivePage('plugins')}
+                    onOpenArtifact={(art) => openSideTab({ kind: 'artifact', title: art.title.slice(0, 24), artifact: art })}
+                    onOpenFile={(fp) => openSideTab({ kind: 'files', title: fp.split(/[\\/]/).pop() || 'File', filePath: fp })}
+                  />
+                ) : undefined
+              }
+            />
+
+            {/* Optional Split Conversation Pane */}
+            {splitConv && (
+              <div className="w-1/2 border-l border-ide-border h-full flex flex-col min-w-0">
+                <div className="h-8 px-3 bg-ide-bg border-b border-ide-border flex items-center justify-between text-[11.5px]">
+                  <span className="truncate font-medium">{splitConv.name}</span>
+                  <button onClick={() => setSplitConvId(null)} className="text-ide-muted hover:text-ide-text">
+                    ✕
+                  </button>
+                </div>
+                <div className="flex-1 min-h-0">
+                  <ChatCanvas
+                    conversation={splitConv}
+                    artifacts={artifacts}
+                    models={models}
+                    workspaceRoot={workspaceRoot}
+                    fileTree={fileTree}
+                    language={settings.language}
+                    reviewComments={[]}
+                    onClearReviewComment={() => {}}
+                    onSendMessage={(content, opts) => sendToConversation(splitConv, content, opts)}
+                    onStop={() => window.antigravity.agents.stop(splitConv.id)}
+                    onResolveApproval={(aprId, ok) => window.antigravity.agents.resolveApproval(aprId, ok)}
+                    onOpenArtifact={(art) => openSideTab({ kind: 'artifact', title: art.title.slice(0, 24), artifact: art })}
+                    onProceedPlan={() => {}}
+                    onOpenReview={() => openSideTab({ kind: 'review', title: 'Review' })}
+                    onOpenFiles={() => openSideTab({ kind: 'files', title: 'Files' })}
+                    onOpenTerminal={() => openSideTab({ kind: 'terminal', title: 'Terminal' })}
+                    onOpenBrowser={() => openSideTab({ kind: 'browser', title: 'Browser', url: settings.browserHomeUrl || previewUrl })}
+                    onOpenAutomations={() => setActivePage('automations')}
+                    onOpenPlugins={() => setActivePage('plugins')}
+                    onPickFolder={handlePickFolder}
+                    onForkAt={() => {}}
+                    onOpenCodeSnippet={(code, lang) =>
+                      openSideTab({ kind: 'code', title: `snippet.${lang}`, codeContent: code, codeLang: lang })
+                    }
+                    defaultProvider={settings.defaultProvider}
+                    defaultModel={settings.defaultModel}
+                    defaultPolicy={settings.executionPolicy}
+                    onClearDraftInjection={() => {}}
+                    compact
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {sidePanelOpen && !sidePanelMaximized && (
+          <div
+            className="splitter-v"
+            onMouseDown={(e) => {
+              dragRef.current = { kind: 'sidepanel', startX: e.clientX, startSize: sidePanelWidth };
+              document.body.style.cursor = 'col-resize';
+            }}
           />
         )}
+
+        <SidePanel
+          open={sidePanelOpen}
+          maximized={sidePanelMaximized}
+          width={sidePanelWidth}
+          tabs={sideTabs}
+          activeTabId={activeSideTabId}
+          artifacts={artifacts}
+          fileTree={fileTree}
+          workspaceRoot={workspaceRoot}
+          settings={settings}
+          language={settings.language}
+          previewUrl={previewUrl}
+          onSelectTab={setActiveSideTabId}
+          onCloseTab={handleCloseSideTab}
+          onNewTab={() => openSideTab({ kind: 'newtab', title: 'New Tab' })}
+          onToggleMaximize={() => setSidePanelMaximized((v) => !v)}
+          onReplaceTab={(tabId, next) =>
+            setSideTabs((prev) => prev.map((t) => (t.id === tabId ? { ...next, id: tabId } : t)))
+          }
+          onAddLineComment={(cmt) => setReviewComments((prev) => [...prev, cmt])}
+          onArtifactCreated={(art) => setArtifacts((prev) => [art, ...prev.filter((x) => x.id !== art.id)])}
+          onProceedPlan={(art) =>
+            activeConv &&
+            window.antigravity.agents.sendMessage(
+              activeConv.id,
+              `Proceed with implementing this approved plan:\n\n${art.content}`,
+              { mode: 'agent', executionPolicy: 'always-proceed' }
+            )
+          }
+          onQuoteToChat={(text) => setDraftInjection(text)}
+          onPickFolder={handlePickFolder}
+        />
       </div>
 
-      {/* Status Bar */}
-      <footer className="h-5 px-3 bg-ide-bg border-t border-ide-border flex items-center justify-between text-[10px] text-ide-muted shrink-0">
-        <div className="flex items-center gap-3">
-          <span className={ollamaOnline ? 'text-ide-success' : ''}>
-            ● {ollamaOnline ? (settings.language === 'vi' ? 'Sẵn sàng (Cục bộ)' : 'Ready (Local)') : 'Ollama offline'}
-          </span>
-          <span>{allProblems.length} problems</span>
-          <span>{locks.length} locks</span>
-        </div>
-        <div className="flex items-center gap-3">
-          {gpu?.available && (
-            <span>
-              {gpu.name} • {(gpu.vramUsedMb / 1024).toFixed(1)}/{(gpu.vramTotalMb / 1024).toFixed(0)} GB • {gpu.temperatureC}°C
-            </span>
-          )}
-          <span>D:\AI_Models (Isolated)</span>
-        </div>
-      </footer>
-
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        tree={tree}
+      <SearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        conversations={conversations}
+        projects={projects}
+        fileTree={fileTree}
         language={settings.language}
-        onOpenFile={openFile}
-        commands={{
+        onSelectConversation={selectConversation}
+        onSelectProject={selectProject}
+        onOpenFile={(fp) => openSideTab({ kind: 'files', title: fp.split(/[\\/]/).pop() || 'File', filePath: fp })}
+        actions={{
+          newConversation: () => newConversation(),
           openFolder: handlePickFolder,
-          toggleTerminal: () => setBottomOpen((v) => !v),
-          openBrowser: () => setCenterView('browser'),
-          openArtifacts: () => setCenterView('artifacts'),
-          openAgentManager: () => setCenterView('agent-manager'),
+          openReview: () => openSideTab({ kind: 'review', title: 'Review' }),
+          openTerminal: () => openSideTab({ kind: 'terminal', title: 'Terminal' }),
+          openBrowser: () => openSideTab({ kind: 'browser', title: 'Browser', url: settings.browserHomeUrl || previewUrl }),
+          openAutomations: () => setActivePage('automations'),
+          openPlugins: () => setActivePage('plugins'),
           openSettings: () => setSettingsOpen(true),
-          newAgent: createAgent,
         }}
       />
 

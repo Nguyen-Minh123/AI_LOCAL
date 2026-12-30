@@ -19,6 +19,7 @@ export interface ToolExecutionContext {
   onArtifactCreated: (art: ArtifactRecord) => void;
   onOpenBrowser: (url: string, agentId: string) => void;
   requestBrowserScreenshot: (url: string | undefined, label: string, agentId: string) => Promise<ArtifactRecord | null>;
+  spawnSubagent?: (role: string, task: string) => Promise<string>;
 }
 
 export class ToolExecutor {
@@ -318,6 +319,15 @@ export class ToolExecutor {
             return { ok: false, output: 'Could not capture browser screenshot. Ensure the Integrated Browser panel is available.' };
           }
           return { ok: true, output: `Captured screenshot artifact: ${art.title} (${art.filePath})` };
+        }
+
+        case 'spawn_subagent': {
+          const role = String(args.role || 'Research Subagent');
+          const task = String(args.task || '');
+          if (!task.trim()) return { ok: false, output: 'Subagent task cannot be empty.' };
+          if (!ctx.spawnSubagent) return { ok: false, output: 'Subagent runner unavailable.' };
+          const report = await ctx.spawnSubagent(role, task);
+          return { ok: true, output: `[Subagent: ${role}]\n${report}` };
         }
 
         default:

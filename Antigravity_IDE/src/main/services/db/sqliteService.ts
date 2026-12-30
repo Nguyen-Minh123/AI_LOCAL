@@ -5,6 +5,8 @@ import {
   AgentRecord,
   AppSettings,
   ArtifactRecord,
+  AutomationRecord,
+  ProjectRecord,
   ProviderId,
 } from '../../../shared/types';
 import { DEFAULT_SETTINGS, SQLITE_DB_PATH } from '../../../shared/constants';
@@ -91,6 +93,20 @@ export class SqliteService {
       CREATE TABLE IF NOT EXISTS recent_workspaces (
         path TEXT PRIMARY KEY,
         last_opened INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        root_path TEXT UNIQUE NOT NULL,
+        data_json TEXT NOT NULL,
+        last_opened_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS automations (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        enabled INTEGER NOT NULL,
+        data_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
       );
     `);
   }
@@ -331,6 +347,80 @@ export class SqliteService {
       .all()
       .map((r) => String(r.path))
       .filter((p) => fs.existsSync(p));
+  }
+
+  public upsertProject(project: ProjectRecord): void {
+    const db = this.ensure();
+    db.prepare(`
+      INSERT INTO projects (id, name, root_path, data_json, last_opened_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(root_path) DO UPDATE SET
+        name = excluded.name,
+        data_json = excluded.data_json,
+        last_opened_at = excluded.last_opened_at
+    `).run(project.id, project.name, project.rootPath, JSON.stringify(project), project.lastOpenedAt);
+  }
+
+  public listProjects(): ProjectRecord[] {
+    const db = this.ensure();
+    const rows = db.prepare('SELECT data_json FROM projects ORDER BY last_opened_at DESC LIMIT 50').all();
+    const out: ProjectRecord[] = [];
+    for (const r of rows) {
+      try {
+        const p = JSON.parse(String(r.data_json)) as ProjectRecord;
+        out.push(p);
+      } catch {
+        // skip
+      }
+    }
+    return out;
+  }
+
+  public deleteProject(id: string): void {
+    const db = this.ensure();
+    db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+  }
+
+  public upsertAutomation(record: AutomationRecord): void {
+    const db = this.ensure();
+    db.prepare(`
+      INSERT INTO automations (id, name, enabled, data_json, created_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        enabled = excluded.enabled,
+        data_json = excluded.data_json
+    `).run(record.id, record.name, record.enabled ? 1 : 0, JSON.stringify(record), record.createdAt);
+  }
+
+  public listAutomations(): AutomationRecord[] {
+    const db = this.ensure();
+    const rows = db.prepare('SELECT data_json FROM automations ORDER BY created_at DESC LIMIT 100').all();
+    const out: AutomationRecord[] = [];
+    for (const r of rows) {
+      try {
+        out.push(JSON.parse(String(r.data_json)) as AutomationRecord);
+      } catch {
+        // skip
+      }
+    }
+    return out;
+  }
+
+  public getAutomation(id: string): AutomationRecord | null {
+    const db = this.ensure();
+    const row = db.prepare('SELECT data_json FROM automations WHERE id = ?').get(id);
+    if (!row) return null;
+    try {
+      return JSON.parse(String(row.data_json)) as AutomationRecord;
+    } catch {
+      return null;
+    }
+  }
+
+  public deleteAutomation(id: string): void {
+    const db = this.ensure();
+    db.prepare('DELETE FROM automations WHERE id = ?').run(id);
   }
 
   public close(): void {

@@ -23,6 +23,7 @@ import { BrowserService } from './services/browser/browserService';
 import { ProviderRouter } from './services/ai/providerRouter';
 import { ToolExecutor } from './services/agents/toolExecutor';
 import { AgentOrchestrator } from './services/agents/agentOrchestrator';
+import { AutomationService } from './services/automations/automationService';
 import { registerIpcHandlers } from './ipc/registerIpc';
 
 let mainWindow: BrowserWindow | null = null;
@@ -36,6 +37,7 @@ const browserService = new BrowserService(sqlite, () => fsService.getWorkspaceRo
 const providerRouter = new ProviderRouter(sqlite, creds);
 const toolExecutor = new ToolExecutor(fsService, terminalService, sqlite);
 const orchestrator = new AgentOrchestrator(sqlite, providerRouter, fsService, toolExecutor);
+const automationService = new AutomationService(sqlite, orchestrator);
 
 function createMainWindow(): BrowserWindow {
   const iconPath = path.join(APP_ROOT, 'Studio_Web_UI', 'minhphe.ico');
@@ -45,8 +47,8 @@ function createMainWindow(): BrowserWindow {
     minWidth: 1024,
     minHeight: 680,
     frame: false,
-    backgroundColor: '#171717',
-    title: 'MinhPhe studio — Antigravity IDE',
+    backgroundColor: '#09090B',
+    title: 'MinhPhe studio',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'index.js'),
@@ -148,7 +150,34 @@ async function runSmokeTest(): Promise<void> {
     const ollamaOn = await providerRouter.isOllamaOnline();
     console.log(`[smoke]    Ollama online=${ollamaOn} (auto-start skipped in fast smoke test)`);
 
-    console.log('[smoke] 9. Verifying built renderer dist/index.html...');
+    console.log('[smoke] 9. Testing Projects, Automations, Forking & Detailed Git Diff...');
+    const testProj = {
+      id: 'smoke-proj',
+      name: 'Smoke Project',
+      rootPath: smokeWs,
+      createdAt: Date.now(),
+      lastOpenedAt: Date.now(),
+    };
+    sqlite.upsertProject(testProj);
+    assert(sqlite.listProjects().some((p) => p.id === 'smoke-proj'), 'Project upsert/list failed');
+    sqlite.deleteProject('smoke-proj');
+
+    const testAuto = automationService.upsert({ name: 'Smoke Auto', prompt: 'Hello', projectPath: smokeWs, intervalMinutes: 60, enabled: false });
+    assert(automationService.list().some((a) => a.id === testAuto.id), 'Automation upsert/list failed');
+    automationService.delete(testAuto.id);
+
+    const baseConv = orchestrator.createAgent({ name: 'Base Thread', workspaceRoot: smokeWs });
+    const forked = orchestrator.forkConversation(baseConv.id);
+    assert(Boolean(forked && forked.parentConversationId === baseConv.id), 'Conversation fork failed');
+    orchestrator.renameConversation(baseConv.id, 'Renamed Thread');
+    assert(orchestrator.getAgent(baseConv.id)?.name === 'Renamed Thread', 'Conversation rename failed');
+    if (forked) orchestrator.deleteAgent(forked.id);
+    orchestrator.deleteAgent(baseConv.id);
+
+    const gDiff = await fsService.gitDetailedDiff('uncommitted');
+    assert(typeof gDiff.isRepo === 'boolean', 'gitDetailedDiff failed');
+
+    console.log('[smoke] 10. Verifying built renderer dist/index.html...');
     const distHtml = path.join(__dirname, '..', '..', 'dist', 'index.html');
     assert(fs.existsSync(distHtml), `Missing built renderer: ${distHtml}`);
 
@@ -186,6 +215,7 @@ app.whenReady().then(async () => {
     providerRouter,
     toolExecutor,
     orchestrator,
+    automationService,
   });
 
   // Restore last workspace if valid
@@ -199,6 +229,9 @@ app.whenReady().then(async () => {
   // Start lightweight static preview server on 127.0.0.1:3099
   browserService.startPreviewServer();
 
+  // Start background automations scheduler
+  automationService.start();
+
   // Warm up portable Ollama in background so local models are ready immediately
   providerRouter.ensureOllamaRunning().catch(() => {});
 
@@ -206,6 +239,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  automationService.stop();
   fsService.stopWatcher();
   terminalService.killAllSessions();
   browserService.stopPreviewServer();

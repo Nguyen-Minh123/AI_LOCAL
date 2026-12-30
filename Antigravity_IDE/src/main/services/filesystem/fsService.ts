@@ -5,6 +5,7 @@ import { execFile } from 'child_process';
 import {
   ChatAttachment,
   FileNode,
+  GitDiffFile,
   GitFileStatus,
   GitStatusResult,
   ReadFileResult,
@@ -666,5 +667,186 @@ export class FsService {
     return res.code === 0
       ? { ok: true, output: (res.stdout + '\n' + res.stderr).trim() }
       : { ok: false, error: (res.stderr || res.stdout).trim() };
+  }
+
+  public async gitStageFile(relPath: string): Promise<{ ok: boolean; error?: string }> {
+    if (!this.workspaceRoot) return { ok: false, error: 'No workspace open' };
+    const res = await runGit(this.workspaceRoot, ['add', '--', relPath]);
+    return res.code === 0 ? { ok: true } : { ok: false, error: res.stderr || res.stdout };
+  }
+
+  public async gitUnstageFile(relPath: string): Promise<{ ok: boolean; error?: string }> {
+    if (!this.workspaceRoot) return { ok: false, error: 'No workspace open' };
+    const res = await runGit(this.workspaceRoot, ['reset', 'HEAD', '--', relPath]);
+    return res.code === 0 ? { ok: true } : { ok: false, error: res.stderr || res.stdout };
+  }
+
+  public async gitDiscardFile(relPath: string, status?: string): Promise<{ ok: boolean; error?: string }> {
+    if (!this.workspaceRoot) return { ok: false, error: 'No workspace open' };
+    if (status === '?' || status === '??' || status === 'U') {
+      try {
+        const target = resolveInWorkspace(this.workspaceRoot, relPath);
+        if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: (err as Error).message };
+      }
+    }
+    const res = await runGit(this.workspaceRoot, ['checkout', '--', relPath]);
+    return res.code === 0 ? { ok: true } : { ok: false, error: res.stderr || res.stdout };
+  }
+
+  public async gitCommitWithOptions(
+    message: string,
+    opts?: { amend?: boolean; includeUnstaged?: boolean }
+  ): Promise<{ ok: boolean; output?: string; error?: string }> {
+    if (!this.workspaceRoot) return { ok: false, error: 'No workspace open' };
+    if (opts?.includeUnstaged) {
+      await runGit(this.workspaceRoot, ['add', '-A']);
+    }
+    const args = ['commit'];
+    if (opts?.amend) {
+      args.push('--amend', '--no-edit');
+      if (message.trim()) {
+        args.pop();
+        args.push('-m', message.trim());
+      }
+    } else {
+      args.push('-m', message.trim() || 'Update from MinhPhe studio');
+    }
+    const res = await runGit(this.workspaceRoot, args);
+    return res.code === 0
+      ? { ok: true, output: (res.stdout + '\n' + res.stderr).trim() }
+      : { ok: false, error: (res.stderr || res.stdout).trim() };
+  }
+
+  public async gitDetailedDiff(
+    mode: 'uncommitted' | 'branch' = 'uncommitted'
+  ): Promise<{
+    isRepo: boolean;
+    branch: string;
+    files: GitDiffFile[];
+    totalAdditions: number;
+    totalDeletions: number;
+  }> {
+    const status = await this.gitStatus();
+    if (!status.isRepo) {
+      return { isRepo: false, branch: '', files: [], totalAdditions: 0, totalDeletions: 0 };
+    }
+
+    const parseCounts = (diffText: string) => {
+      let add = 0;
+      let del = 0;
+      for (const line of diffText.split(/\r?\n/)) {
+        if (line.startsWith('+') && !line.startsWith('+++')) add++;
+        else if (line.startsWith('-') && !line.startsWith('---')) del++;
+      }
+      return { add, del };
+    };
+
+    const normalizeStatus = (s: string): GitDiffFile['status'] => {
+      if (s.includes('?')) return 'U';
+      if (s.includes('A')) return 'A';
+      if (s.includes('D')) return 'D';
+      if (s.includes('R')) return 'R';
+      return 'M';
+    };
+
+    const files: GitDiffFile[] = [];
+    let totalAdditions = 0;
+    let totalDeletions = 0;
+
+    if (mode === 'branch') {
+      const base = await runGit(this.workspaceRoot, ['diff', 'HEAD~1..HEAD', '--name-status']);
+      if (base.code === 0) {
+        for (const line of base.stdout.split(/\r?\n/)) {
+          const m = line.match(/^([A-Z])\s+(.+)$/);
+          if (!m) continue;
+          const p = m[2].trim();
+          const d = await runGit(this.workspaceRoot, ['diff', 'HEAD~1..HEAD', '--', p]);
+          const { add, del } = parseCounts(d.stdout);
+          totalAdditions += add;
+          totalDeletions += del;
+          files.push({
+            path: p,
+            status: normalizeStatus(m[1]),
+            staged: true,
+            additions: add,
+            deletions: del,
+            hunks: d.stdout,
+          });
+        }
+      }
+      return { isRepo: true, branch: status.branch, files, totalAdditions, totalDeletions };
+    }
+
+    // Parse raw porcelain to handle files with both staged and unstaged changes
+    const rawSt = await runGit(this.workspaceRoot, ['status', '--porcelain']);
+    for (const line of rawSt.stdout.split(/\r?\n/)) {
+      if (line.length < 4) continue;
+      const x = line[0];
+      const y = line[1];
+      const relPath = line.slice(3).trim();
+      if (!relPath) continue;
+
+      // Untracked file
+      if (x === '?' && y === '?') {
+        let content = '';
+        try {
+          const fp = path.join(this.workspaceRoot, relPath);
+          if (fs.existsSync(fp) && fs.statSync(fp).isFile() && fs.statSync(fp).size < 200_000) {
+            content = fs.readFileSync(fp, 'utf8');
+          }
+        } catch {
+          content = '';
+        }
+        const lines = content ? content.split(/\r?\n/) : [];
+        const synthetic = lines.length
+          ? `--- /dev/null\n+++ b/${relPath}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => '+' + l).join('\n')}`
+          : `--- /dev/null\n+++ b/${relPath}\n@@ -0,0 +0,0 @@`;
+        totalAdditions += lines.length;
+        files.push({
+          path: relPath,
+          status: 'U',
+          staged: false,
+          additions: lines.length,
+          deletions: 0,
+          hunks: synthetic,
+        });
+        continue;
+      }
+
+      if (x !== ' ' && x !== '?') {
+        const d = await runGit(this.workspaceRoot, ['diff', '--cached', '--', relPath]);
+        const { add, del } = parseCounts(d.stdout);
+        totalAdditions += add;
+        totalDeletions += del;
+        files.push({
+          path: relPath,
+          status: normalizeStatus(x),
+          staged: true,
+          additions: add,
+          deletions: del,
+          hunks: d.stdout,
+        });
+      }
+
+      if (y !== ' ' && y !== '?') {
+        const d = await runGit(this.workspaceRoot, ['diff', '--', relPath]);
+        const { add, del } = parseCounts(d.stdout);
+        totalAdditions += add;
+        totalDeletions += del;
+        files.push({
+          path: relPath,
+          status: normalizeStatus(y),
+          staged: false,
+          additions: add,
+          deletions: del,
+          hunks: d.stdout,
+        });
+      }
+    }
+
+    return { isRepo: true, branch: status.branch, files, totalAdditions, totalDeletions };
   }
 }

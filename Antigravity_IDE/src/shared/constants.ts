@@ -17,13 +17,13 @@ export const PREVIEW_PORT = 3099;
 export const PREVIEW_URL = `http://127.0.0.1:${PREVIEW_PORT}`;
 
 export const DESIGN_TOKENS = {
-  mainBg: '#171717',
-  sidebarBg: '#1D1D1D',
-  editorBg: '#181818',
-  panelBg: '#242424',
-  border: '#303030',
-  text: '#E6E6E6',
-  muted: '#999999',
+  mainBg: '#09090B',
+  sidebarBg: '#0F0F12',
+  editorBg: '#0B0B0D',
+  panelBg: '#141418',
+  border: '#25252D',
+  text: '#F2F2F5',
+  muted: '#8E8E98',
   accent: '#8AB4F8',
 };
 
@@ -217,6 +217,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   agentRequireApprovalForDelete: true,
   agentRequireApprovalForTerminal: true,
   agentMaxIterations: 12,
+  executionPolicy: 'request-review',
+  interfaceLayout: 'software-engineering',
+  overviewOpenByDefault: true,
+  commandAllowlist: ['Get-ChildItem', 'ls', 'dir', 'cat', 'type', 'node --version', 'npm --version', 'git status', 'git diff', 'git log'],
+  commandDenylist: ['rm -rf', 'Remove-Item -Recurse -Force', 'format ', 'del /s', 'git push --force', 'git reset --hard'],
   customRules: '',
   leftSidebarWidth: 260,
   rightPanelWidth: 380,

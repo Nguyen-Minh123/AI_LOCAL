@@ -7,9 +7,11 @@ import {
   AgentStep,
   ArtifactRecord,
   ChatAttachment,
+  ExecutionPolicy,
   FileDiffRecord,
   PendingApproval,
   ProviderId,
+  SubagentSummary,
   ToolCallRecord,
   ToolName,
 } from '../../../shared/types';
@@ -30,6 +32,7 @@ const VALID_TOOLS = new Set<ToolName>([
   'inspect_project',
   'open_browser',
   'capture_screenshot',
+  'spawn_subagent',
 ]);
 
 interface RuntimeControl {
@@ -103,31 +106,79 @@ export class AgentOrchestrator {
     provider?: ProviderId;
     model?: string;
     mode?: AgentMode;
+    executionPolicy?: ExecutionPolicy;
+    workspaceRoot?: string;
   }): AgentRecord {
     const settings = this.sqlite.getSettings();
     const id = `ag-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const count = this.agents.size + 1;
     const agent: AgentRecord = {
       id,
-      name: input.name?.trim() || `Agent ${count}`,
+      name: input.name?.trim() || 'New Conversation',
       task: input.task?.trim() || '',
-      workspaceRoot: this.fsService.getWorkspaceRoot() || settings.lastWorkspace || '',
+      workspaceRoot: input.workspaceRoot || this.fsService.getWorkspaceRoot() || settings.lastWorkspace || '',
       provider: input.provider || settings.defaultProvider || 'ollama',
       model: input.model || settings.defaultModel || 'qwen2.5-coder:7b',
       mode: input.mode || 'agent',
+      executionPolicy: input.executionPolicy || settings.executionPolicy || 'request-review',
       state: 'idle',
       steps: [],
       messages: [],
       toolHistory: [],
       diffs: [],
+      subagents: [],
       pendingApproval: null,
+      pinned: false,
+      parentConversationId: null,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
     this.agents.set(id, agent);
     this.persistAndEmit(agent);
-    this.log(agent, 'info', `Created ${agent.name} (${agent.provider}:${agent.model})`);
+    this.log(agent, 'info', `Created conversation "${agent.name}" (${agent.provider}:${agent.model})`);
     return agent;
+  }
+
+  public forkConversation(agentId: string, upToMessageIndex?: number): AgentRecord | null {
+    const source = this.agents.get(agentId);
+    if (!source) return null;
+    const msgs =
+      upToMessageIndex !== undefined && upToMessageIndex >= 0
+        ? source.messages.slice(0, upToMessageIndex + 1)
+        : [...source.messages];
+    const forked: AgentRecord = {
+      ...source,
+      id: `ag-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: `${source.name} (Fork)`,
+      parentConversationId: source.id,
+      state: 'idle',
+      messages: msgs.map((m) => ({ ...m })),
+      diffs: [],
+      pendingApproval: null,
+      subagents: [],
+      pinned: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    this.agents.set(forked.id, forked);
+    this.persistAndEmit(forked);
+    this.log(forked, 'info', `Forked from "${source.name}"`);
+    return forked;
+  }
+
+  public renameConversation(agentId: string, title: string): AgentRecord | null {
+    const ag = this.agents.get(agentId);
+    if (!ag || !title.trim()) return null;
+    ag.name = title.trim().slice(0, 80);
+    this.persistAndEmit(ag);
+    return ag;
+  }
+
+  public togglePinConversation(agentId: string): AgentRecord | null {
+    const ag = this.agents.get(agentId);
+    if (!ag) return null;
+    ag.pinned = !ag.pinned;
+    this.persistAndEmit(ag);
+    return ag;
   }
 
   public deleteAgent(agentId: string): void {
@@ -233,7 +284,13 @@ export class AgentOrchestrator {
   public async sendMessage(
     agentId: string,
     content: string,
-    opts?: { attachments?: ChatAttachment[]; provider?: ProviderId; model?: string; mode?: AgentMode }
+    opts?: {
+      attachments?: ChatAttachment[];
+      provider?: ProviderId;
+      model?: string;
+      mode?: AgentMode;
+      executionPolicy?: ExecutionPolicy;
+    }
   ): Promise<{ ok: boolean; error?: string }> {
     const ag = this.agents.get(agentId);
     if (!ag) return { ok: false, error: 'Agent not found.' };
@@ -244,12 +301,21 @@ export class AgentOrchestrator {
     // Update config if provided
     if (opts?.provider) ag.provider = opts.provider;
     if (opts?.model) ag.model = opts.model;
+    if (opts?.executionPolicy) ag.executionPolicy = opts.executionPolicy;
     if (opts?.mode) ag.mode = opts.mode;
+    else if (ag.executionPolicy === 'plan-only') ag.mode = 'plan';
+
     if (this.fsService.getWorkspaceRoot()) {
       ag.workspaceRoot = this.fsService.getWorkspaceRoot();
     }
     if (!ag.task && content.trim()) {
       ag.task = content.trim().slice(0, 120);
+    }
+    // Auto-title conversation from the first user message
+    if ((ag.name === 'New Conversation' || /^Agent \d+$/.test(ag.name)) && content.trim()) {
+      const cleaned = content.trim().replace(/\s+/g, ' ').replace(/^[\/@]\S+\s*/, '');
+      const words = cleaned.split(' ').slice(0, 7).join(' ');
+      if (words) ag.name = words.length > 48 ? words.slice(0, 48) + '…' : words;
     }
 
     ag.error = undefined;
@@ -278,6 +344,8 @@ export class AgentOrchestrator {
     this.controls.set(ag.id, ctrl);
     const settings = this.sqlite.getSettings();
     const maxIterations = Math.max(1, Math.min(20, settings.agentMaxIterations || 12));
+    const turnStart = Date.now();
+    const turnDiffsBefore = ag.diffs.length;
 
     try {
       const systemPrompt = this.buildSystemPrompt(ag);
@@ -394,7 +462,24 @@ export class AgentOrchestrator {
         const calls = this.extractToolCalls(fullText);
         if (calls.length === 0) {
           // Final response with no more tool calls
+          ag.turnDurationMs = Date.now() - turnStart;
           ag.steps = ag.steps.map((s) => (s.status === 'in_progress' || s.status === 'pending' ? { ...s, status: 'done' } : s));
+          if (ag.diffs.length > turnDiffsBefore) {
+            const changedFiles = Array.from(new Set(ag.diffs.slice(turnDiffsBefore).map((d) => d.relativePath)));
+            const wtArt: ArtifactRecord = {
+              id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              agentId: ag.id,
+              workspaceRoot: ag.workspaceRoot,
+              type: 'summary',
+              title: `Walkthrough: ${ag.name}`,
+              summary: `Updated ${changedFiles.length} file(s): ${changedFiles.join(', ')}`,
+              content: (msgObj?.content || fullText).slice(0, 12000),
+              status: 'ready',
+              createdAt: Date.now(),
+            };
+            this.sqlite.upsertArtifact(wtArt);
+            this.onArtifactCreated?.(wtArt);
+          }
           ag.state = 'completed';
           this.persistAndEmit(ag);
           this.log(ag, 'success', `Completed task.`);
@@ -420,11 +505,27 @@ export class AgentOrchestrator {
             msgObj.toolCalls = [...(msgObj.toolCalls || []), record];
           }
 
-          // Check approval policy
-          const needsApproval =
-            (call.tool === 'delete_file' && settings.agentRequireApprovalForDelete) ||
-            (call.tool === 'execute_terminal' && settings.agentRequireApprovalForTerminal) ||
-            ((call.tool === 'write_file' || call.tool === 'edit_file') && settings.agentRequireApprovalForWrite);
+          // Check per-conversation execution policy
+          const policy: ExecutionPolicy = ag.executionPolicy || settings.executionPolicy || 'request-review';
+          const cmdStr = String(call.args.command || '');
+          const isAllowlisted =
+            call.tool === 'execute_terminal' &&
+            (settings.commandAllowlist || []).some((p) => cmdStr.trim().toLowerCase().startsWith(p.toLowerCase()));
+          const isDenylisted =
+            call.tool === 'execute_terminal' &&
+            (settings.commandDenylist || []).some((p) => cmdStr.toLowerCase().includes(p.toLowerCase()));
+
+          let needsApproval = false;
+          if (policy === 'always-proceed') {
+            needsApproval = false;
+          } else if (policy === 'auto') {
+            needsApproval = call.tool === 'delete_file' || isDenylisted;
+          } else {
+            needsApproval =
+              (call.tool === 'delete_file' && settings.agentRequireApprovalForDelete) ||
+              (call.tool === 'execute_terminal' && settings.agentRequireApprovalForTerminal && !isAllowlisted) ||
+              ((call.tool === 'write_file' || call.tool === 'edit_file') && settings.agentRequireApprovalForWrite);
+          }
 
           if (needsApproval) {
             ag.state = 'waiting_approval';
@@ -488,6 +589,9 @@ export class AgentOrchestrator {
                 this.onRequestScreenshot?.({ requestId: reqId, url, label, agentId: aid });
               });
             },
+            spawnSubagent: async (role, task) => {
+              return this.runChildSubagent(ag, role, task, ctrl.abort.signal);
+            },
           });
 
           record.status = result.ok ? 'completed' : 'failed';
@@ -533,6 +637,62 @@ export class AgentOrchestrator {
     await new Promise<void>((resolve) => ctrl.resumeResolvers.push(resolve));
   }
 
+  private async runChildSubagent(
+    parent: AgentRecord,
+    role: string,
+    task: string,
+    signal: AbortSignal
+  ): Promise<string> {
+    const sub: SubagentSummary = {
+      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      role,
+      task,
+      status: 'running',
+      output: '',
+      createdAt: Date.now(),
+    };
+    parent.subagents = [...(parent.subagents || []), sub];
+    this.persistAndEmit(parent);
+    this.log(parent, 'info', `Spawned subagent "${role}": ${task.slice(0, 80)}`);
+
+    try {
+      const wsContext = parent.workspaceRoot
+        ? (await this.toolExecutor.execute('inspect_project', {}, {
+            agentId: sub.id,
+            agentName: role,
+            workspaceRoot: parent.workspaceRoot,
+            onDiffCreated: () => {},
+            onArtifactCreated: () => {},
+            onOpenBrowser: () => {},
+            requestBrowserScreenshot: async () => null,
+          })).output.slice(0, 4000)
+        : '(no workspace open)';
+
+      const reply = await this.providerRouter.chat(
+        parent.provider,
+        parent.model,
+        [
+          {
+            role: 'system',
+            content: `You are a focused read-only subagent with role "${role}" assisting inside MinhPhe studio. Analyze the workspace context and return a concise, actionable report.\n\nProject context:\n${wsContext}`,
+          },
+          { role: 'user', content: task },
+        ],
+        () => {},
+        signal
+      );
+      sub.status = 'completed';
+      sub.output = reply.trim();
+      this.persistAndEmit(parent);
+      return sub.output;
+    } catch (err) {
+      sub.status = 'failed';
+      sub.output = (err as Error).message;
+      this.persistAndEmit(parent);
+      return `Subagent failed: ${(err as Error).message}`;
+    }
+  }
+
   private buildSystemPrompt(ag: AgentRecord): string {
     const settings = this.sqlite.getSettings();
     const activeSkills = (settings.skills || [])
@@ -566,6 +726,7 @@ Available tools:
 - run_tests: {"args":{"command":"optional test/build command"}}
 - open_browser: {"args":{"url":"http://127.0.0.1:3099"}}
 - capture_screenshot: {"args":{"url":"http://127.0.0.1:3099","label":"Preview"}}
+- spawn_subagent: {"args":{"role":"Code Researcher","task":"Analyze architecture or find bugs"}}
 
 For complex tasks, optionally start with:
 <plan>Concise markdown implementation plan</plan>

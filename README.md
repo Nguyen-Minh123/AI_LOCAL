@@ -8,13 +8,18 @@ Hệ thống tập trung tối ưu cho **lập trình các dự án lớn (Web, 
 
 ## ✨ Tính Năng Nổi Bật
 
-* **🚀 MinhPhe studio — Antigravity IDE Clone (`Antigravity_IDE/`):** Môi trường phát triển AI Agentic chạy desktop độc lập bằng **Electron 35 + React 19 + TypeScript + Vite + Tailwind CSS + Monaco Editor + xterm.js + SQLite (`node:sqlite`)**, 100% cô lập trên ổ `D:`:
-  * **Giao diện Google Antigravity Dark** (`#171717` / `#1D1D1D` / `#181818` / `#8AB4F8`) kèm 2 theme tùy chọn (`OLED Black`, `Light`), song ngữ **VI / EN**, kéo co giãn mọi khung và thanh tiêu đề tùy biến.
-  * **Monaco Editor hoàn chỉnh (100% Offline workers):** Nhiều tab, chia đôi màn hình (Editor / Browser), syntax highlighting, IntelliSense, minimap, lưu (`Ctrl+S`), Command Palette (`Ctrl+P` / `Ctrl+K`), và xem trực tiếp tài liệu PDF/DOCX/XLSX/PPTX + ảnh kèm OCR Vision (`qwen3.5:4b`).
-  * **Multi-Agent Manager & Tool Calling thực tế:** Tạo/chạy song song nhiều AI Agent với 8+1 trạng thái vòng đời (`idle`, `planning`, `working`, `waiting_approval`, `running_tools`, `reviewing`, `completed`, `failed`, `paused`), khóa tệp chống ghi đè, cổng phê duyệt (Approve/Reject), duyệt Diff (`Approve`/`Revert`) và 11 công cụ thật (`read_file`, `write_file`, `edit_file`, `delete_file`, `list_directory`, `search_files`, `execute_terminal`, `run_tests`, `inspect_project`, `open_browser`, `capture_screenshot`).
-  * **Đa nhà cung cấp AI (Modular Provider Router):** Chạy offline qua **Ollama (9 model RTX 5060)** hoặc kết nối **Google Gemini, Anthropic Claude, OpenAI, OpenAI-Compatible** với API Key mã hóa an toàn bằng Windows DPAPI (`safeStorage`) lưu trong SQLite.
-  * **Trình duyệt tích hợp (`<webview>`) + Preview Server (`127.0.0.1:3099`):** Chụp ảnh màn hình thành Artifact, nút **AI soi UI**, xem & lọc toàn bộ Artifacts (`Plans`, `Diffs`, `Screenshots`, `Tests`).
-  * **Bottom Panel 6 tab:** Terminal đa phiên PowerShell/CMD (`@xterm/xterm`), Problems trực tiếp từ Monaco, Output, Debug Console, Ports scanner (1 chạm mở Browser) và Agent Logs.
+* **🚀 MinhPhe studio — Google Antigravity App (2.x) Clone (`Antigravity_IDE/`):** Ứng dụng desktop hội thoại AI Agentic (không phải IDE kiểu VS Code cũ), xây dựng bằng **Electron 35 + React 19 + TypeScript + Vite + Tailwind CSS + SQLite (`node:sqlite`)**, 100% cô lập trên ổ `D:`:
+  * **Bố cục chuẩn Antigravity App:** Thanh bên trái (`+ New Conversation`, `Automations`, `Plugins`, `Projects`, `Conversations` có Ghim / Fork / Split Right), thanh tiêu đề breadcrumb `<project> / <Conversation Title>`, khung trò chuyện ở giữa với thanh nhập bo tròn (`Ask anything, @ to mention, / for actions`), nút chọn **Model** & chính sách **`Request Review / Auto / Always Proceed / Plan Only`**.
+  * **Overview Panel (góc phải khung chat, `Ctrl+Alt+O`):** Truy cập nhanh `Review` (`+added -deleted`), `Files`, `Terminal`, `Browser`, `Plugins`, `Subagents`, `Artifacts` và `Modified Files`.
+  * **Side Panel đa tab (`Ctrl+Shift+B`, hỗ trợ Maximize `Ctrl+Shift+M`):**
+    * **`Review`**: xem diff Git xanh/đỏ theo dòng, `Stage`/`Unstage`/`Discard`, **bình luận trực tiếp từng dòng** đính kèm vào chat, và hộp **`Commit / Amend / Push`**.
+    * **`Files`**: duyệt cây dự án, sửa code offline với Monaco Editor, xem tài liệu PDF/DOCX/XLSX/PPTX (`Quote` vào chat) và ảnh kèm **Qwen 3.5 Vision OCR**.
+    * **`Terminal`**: PowerShell / CMD đa phiên thực tế (`@xterm/xterm`).
+    * **`Browser`**: `<webview>` tích hợp + Preview Server `127.0.0.1:3099`, chụp ảnh thành Artifact và **AI Inspect**.
+    * **`Artifacts`**: xem `Implementation Plan` (có nút **Proceed**), `Walkthrough`, `Screenshots`.
+  * **Automations & Plugins:** Lập lịch chạy prompt định kỳ nền, quản lý `Skills` / `Rules`, Starter Packs, **DreamShaper 8 Offline Image Studio** và cấu hình VS Code Continue.
+  * **Đa nhà cung cấp AI & Bảo mật:** Chạy offline qua **Ollama (9 model RTX 5060)** hoặc kết nối **Gemini, Claude, OpenAI, OpenAI-Compatible** với API Key mã hóa **Windows DPAPI (`safeStorage`)** trong SQLite.
+  * **Giao diện:** Hỗ trợ **Antigravity Dark (`#09090B`)**, **Antigravity Light (`#FFFFFF`)**, **OLED Black**, **VI / EN**, và **Split View** 2 cuộc trò chuyện song song.
 * **🌐 Web AI Studio dự phòng (`Studio_Web_UI/`):** Giao diện web nhẹ không phụ thuộc thư viện bên ngoài (Node.js thuần), vẫn giữ nguyên đầy đủ tính năng cũ.
 * **🔌 Tích hợp VS Code Copilot Offline:** Có sẵn cấu hình `Continue` (`cau_hinh_vscode_continue.json`) kết hợp mô hình Autocomplete siêu tốc + Embedding đọc hiểu toàn bộ thư mục dự án (`@codebase`).
 * **📦 Thiết kế Portable sạch 100%:** Mọi biến môi trường (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `OLLAMA_MODELS`, `TEMP`, `ElectronData`, `SQLite`) đều được cô lập trong `D:\AI_Models`.

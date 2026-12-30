@@ -4,43 +4,43 @@
 
 :root,
 html[data-theme='antigravity-dark'] {
-  --ide-bg: #171717;
-  --ide-sidebar: #1D1D1D;
-  --ide-editor: #181818;
-  --ide-panel: #242424;
-  --ide-hover: #2A2A2A;
-  --ide-active: #323232;
-  --ide-border: #303030;
-  --ide-text: #E6E6E6;
-  --ide-muted: #999999;
+  --ide-bg: #0B0B0D;
+  --ide-sidebar: #0F0F12;
+  --ide-editor: #09090B;
+  --ide-panel: #141418;
+  --ide-hover: #1B1B21;
+  --ide-active: #23232B;
+  --ide-border: #25252D;
+  --ide-text: #F2F2F5;
+  --ide-muted: #8E8E98;
   --ide-accent: #8AB4F8;
   --ide-accent-hover: #A8C7FA;
 }
 
 html[data-theme='oled-black'] {
   --ide-bg: #000000;
-  --ide-sidebar: #09090B;
-  --ide-editor: #050507;
-  --ide-panel: #111114;
-  --ide-hover: #1A1A1F;
-  --ide-active: #24242B;
-  --ide-border: #27272A;
-  --ide-text: #F4F4F5;
-  --ide-muted: #A1A1AA;
+  --ide-sidebar: #060608;
+  --ide-editor: #000000;
+  --ide-panel: #0D0D10;
+  --ide-hover: #16161B;
+  --ide-active: #1F1F26;
+  --ide-border: #24242B;
+  --ide-text: #FFFFFF;
+  --ide-muted: #9CA3AF;
   --ide-accent: #FFFFFF;
-  --ide-accent-hover: #E4E4E7;
+  --ide-accent-hover: #E5E7EB;
 }
 
 html[data-theme='light'] {
-  --ide-bg: #F3F3F3;
-  --ide-sidebar: #EAEAEA;
+  --ide-bg: #F2F2F5;
+  --ide-sidebar: #F7F7F8;
   --ide-editor: #FFFFFF;
-  --ide-panel: #F8F8F8;
-  --ide-hover: #E2E2E2;
-  --ide-active: #D8D8D8;
-  --ide-border: #D4D4D4;
-  --ide-text: #1E1E1E;
-  --ide-muted: #666666;
+  --ide-panel: #FFFFFF;
+  --ide-hover: #ECECEF;
+  --ide-active: #E4E4E9;
+  --ide-border: #E2E2E8;
+  --ide-text: #18181B;
+  --ide-muted: #71717A;
   --ide-accent: #1A73E8;
   --ide-accent-hover: #1557B0;
 }
@@ -56,13 +56,13 @@ body,
   width: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--ide-bg);
+  background-color: var(--ide-editor);
   color: var(--ide-text);
   font-family: "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 13px;
+  font-size: 13.5px;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Frameless window drag regions */
 .titlebar-drag {
   -webkit-app-region: drag;
 }
@@ -70,23 +70,21 @@ body,
   -webkit-app-region: no-drag;
 }
 
-/* Subtle IDE scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(153, 153, 153, 0.25);
+  background: rgba(142, 142, 152, 0.25);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(153, 153, 153, 0.45);
+  background: rgba(142, 142, 152, 0.45);
 }
 
-/* Resizable splitters */
 .splitter-v {
   width: 4px;
   cursor: col-resize;
@@ -96,32 +94,26 @@ body,
   position: relative;
   z-index: 20;
 }
-.splitter-v:hover,
-.splitter-v.dragging {
-  background-color: var(--ide-accent);
-}
-.splitter-h {
-  height: 4px;
-  cursor: row-resize;
-  background: transparent;
-  transition: background-color 0.15s ease;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 20;
-}
-.splitter-h:hover,
-.splitter-h.dragging {
+.splitter-v:hover {
   background-color: var(--ide-accent);
 }
 
-/* Allow text selection inside editor, terminal, and chat content */
 .selectable {
   user-select: text;
   -webkit-user-select: text;
 }
 
-/* Xterm fill container */
 .xterm {
   height: 100%;
-  padding: 4px 6px;
+  padding: 6px 8px;
+}
+
+@media (max-width: 1120px) {
+  .overview-dock {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    z-index: 30;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
 }

@@ -3,10 +3,14 @@ import {
   AgentMode,
   AppSettings,
   ArtifactRecord,
+  AutomationRecord,
   ChatAttachment,
+  ExecutionPolicy,
   ImageGenRequest,
+  ProjectRecord,
   ProviderId,
 } from '../../shared/types';
+import path from 'path';
 import { assertString } from '../security/workspaceGuard';
 import { CredentialStore } from '../security/credentialStore';
 import { SqliteService } from '../services/db/sqliteService';
@@ -16,6 +20,7 @@ import { BrowserService } from '../services/browser/browserService';
 import { ProviderRouter } from '../services/ai/providerRouter';
 import { ToolExecutor } from '../services/agents/toolExecutor';
 import { AgentOrchestrator } from '../services/agents/agentOrchestrator';
+import { AutomationService } from '../services/automations/automationService';
 
 export interface IpcDeps {
   getMainWindow: () => BrowserWindow | null;
@@ -27,6 +32,7 @@ export interface IpcDeps {
   providerRouter: ProviderRouter;
   toolExecutor: ToolExecutor;
   orchestrator: AgentOrchestrator;
+  automationService: AutomationService;
 }
 
 export function registerIpcHandlers(deps: IpcDeps): void {
@@ -40,6 +46,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     providerRouter,
     toolExecutor,
     orchestrator,
+    automationService,
   } = deps;
 
   const send = (channel: string, payload: unknown) => {
@@ -130,11 +137,53 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   );
   ipcMain.handle('fs:detectScripts', () => fsService.detectScripts());
 
+  automationService.setOnUpdated((rec) => send('automation:updated', rec));
+
+  // Projects
+  ipcMain.handle('project:list', () => sqlite.listProjects());
+  ipcMain.handle('project:create', (_e, rootPath: string, name?: string) => {
+    const cleanRoot = assertString(rootPath, 'rootPath', 2048);
+    const project: ProjectRecord = {
+      id: `proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: (name && name.trim()) || path.basename(cleanRoot) || cleanRoot,
+      rootPath: cleanRoot,
+      createdAt: Date.now(),
+      lastOpenedAt: Date.now(),
+    };
+    sqlite.upsertProject(project);
+    return project;
+  });
+  ipcMain.handle('project:update', (_e, project: ProjectRecord) => {
+    sqlite.upsertProject(project);
+    return project;
+  });
+  ipcMain.handle('project:delete', (_e, id: string) => sqlite.deleteProject(assertString(id, 'id', 128)));
+
+  // Automations
+  ipcMain.handle('automation:list', () => automationService.list());
+  ipcMain.handle('automation:upsert', (_e, rec: Partial<AutomationRecord> & { name: string; prompt: string }) =>
+    automationService.upsert(rec)
+  );
+  ipcMain.handle('automation:delete', (_e, id: string) => automationService.delete(assertString(id, 'id', 128)));
+  ipcMain.handle('automation:toggle', (_e, id: string, enabled: boolean) =>
+    automationService.toggle(assertString(id, 'id', 128), Boolean(enabled))
+  );
+  ipcMain.handle('automation:runNow', (_e, id: string) => automationService.runNow(assertString(id, 'id', 128)));
+
   // Git
   ipcMain.handle('git:status', () => fsService.gitStatus());
   ipcMain.handle('git:diff', (_e, filePath?: string) => fsService.gitDiff(filePath));
+  ipcMain.handle('git:detailedDiff', (_e, mode?: 'uncommitted' | 'branch') => fsService.gitDetailedDiff(mode || 'uncommitted'));
   ipcMain.handle('git:stageAll', () => fsService.gitStageAll());
+  ipcMain.handle('git:stageFile', (_e, relPath: string) => fsService.gitStageFile(assertString(relPath, 'relPath', 1024)));
+  ipcMain.handle('git:unstageFile', (_e, relPath: string) => fsService.gitUnstageFile(assertString(relPath, 'relPath', 1024)));
+  ipcMain.handle('git:discardFile', (_e, relPath: string, status?: string) =>
+    fsService.gitDiscardFile(assertString(relPath, 'relPath', 1024), status)
+  );
   ipcMain.handle('git:commit', (_e, message: string) => fsService.gitCommit(assertString(message, 'message', 1024)));
+  ipcMain.handle('git:commitWithOptions', (_e, message: string, opts?: { amend?: boolean; includeUnstaged?: boolean }) =>
+    fsService.gitCommitWithOptions(assertString(message || '', 'message', 2048), opts)
+  );
   ipcMain.handle('git:push', () => fsService.gitPush());
 
   // Terminal & Ports
@@ -172,8 +221,18 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.handle('agent:list', () => orchestrator.listAgents());
   ipcMain.handle(
     'agent:create',
-    (_e, input: { name?: string; task?: string; provider?: ProviderId; model?: string; mode?: AgentMode }) =>
-      orchestrator.createAgent(input || {})
+    (
+      _e,
+      input: {
+        name?: string;
+        task?: string;
+        provider?: ProviderId;
+        model?: string;
+        mode?: AgentMode;
+        executionPolicy?: ExecutionPolicy;
+        workspaceRoot?: string;
+      }
+    ) => orchestrator.createAgent(input || {})
   );
   ipcMain.handle(
     'agent:sendMessage',
@@ -181,8 +240,23 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       _e,
       agentId: string,
       content: string,
-      opts?: { attachments?: ChatAttachment[]; provider?: ProviderId; model?: string; mode?: AgentMode }
+      opts?: {
+        attachments?: ChatAttachment[];
+        provider?: ProviderId;
+        model?: string;
+        mode?: AgentMode;
+        executionPolicy?: ExecutionPolicy;
+      }
     ) => orchestrator.sendMessage(assertString(agentId, 'agentId', 128), assertString(content, 'content', 100_000), opts)
+  );
+  ipcMain.handle('agent:fork', (_e, agentId: string, upToMessageIndex?: number) =>
+    orchestrator.forkConversation(assertString(agentId, 'agentId', 128), upToMessageIndex)
+  );
+  ipcMain.handle('agent:rename', (_e, agentId: string, title: string) =>
+    orchestrator.renameConversation(assertString(agentId, 'agentId', 128), assertString(title, 'title', 160))
+  );
+  ipcMain.handle('agent:togglePin', (_e, agentId: string) =>
+    orchestrator.togglePinConversation(assertString(agentId, 'agentId', 128))
   );
   ipcMain.handle('agent:pause', (_e, agentId: string) => orchestrator.pauseAgent(assertString(agentId, 'agentId', 128)));
   ipcMain.handle('agent:resume', (_e, agentId: string) => orchestrator.resumeAgent(assertString(agentId, 'agentId', 128)));
