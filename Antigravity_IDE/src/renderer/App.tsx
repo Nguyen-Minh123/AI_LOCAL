@@ -83,19 +83,43 @@ export const App: React.FC = () => {
     setFileTree(t);
   }, []);
 
-  const selectProject = useCallback(async (rootPath: string) => {
+  const selectProject = useCallback(async (rootPath: string, openFilesTab = true) => {
     const res = await window.antigravity.fs.openWorkspace(rootPath);
-    if (res.ok) {
-      setWorkspaceRoot(res.root);
-      setFileTree(res.tree);
-      setArtifacts(await window.antigravity.artifacts.list(res.root));
+    if (!res.ok) return;
+    setWorkspaceRoot(res.root);
+    setFileTree(res.tree);
+    try {
       const existingProjs = await window.antigravity.projects.list();
       if (!existingProjs.some((p) => p.rootPath.toLowerCase() === res.root.toLowerCase())) {
         await window.antigravity.projects.create(res.root);
       }
       setProjects(await window.antigravity.projects.list());
-      refreshStatus();
+    } catch {
+      // ignore
     }
+    try {
+      setArtifacts(await window.antigravity.artifacts.list(res.root));
+    } catch {
+      // ignore
+    }
+    if (openFilesTab) {
+      setSidePanelOpen(true);
+      setSideTabs((prev) => {
+        const existing = prev.find((t) => t.kind === 'files');
+        if (existing) {
+          setActiveSideTabId(existing.id);
+          return prev;
+        }
+        const next: SidePanelTab = {
+          id: `stab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          kind: 'files',
+          title: 'Files',
+        };
+        setActiveSideTabId(next.id);
+        return [...prev, next];
+      });
+    }
+    refreshStatus();
   }, [refreshStatus]);
 
   const handlePickFolder = useCallback(async () => {
@@ -124,11 +148,19 @@ export const App: React.FC = () => {
 
       if (cfg.lastWorkspace) {
         setWorkspaceRoot(cfg.lastWorkspace);
-        setFileTree(await window.antigravity.fs.getTree(cfg.lastWorkspace));
-        setArtifacts(await window.antigravity.artifacts.list(cfg.lastWorkspace));
-        if (projList.length === 0) {
+        try {
+          setFileTree(await window.antigravity.fs.getTree(cfg.lastWorkspace));
+        } catch {
+          // ignore
+        }
+        try {
+          setArtifacts(await window.antigravity.artifacts.list(cfg.lastWorkspace));
+        } catch {
+          // ignore
+        }
+        if (!projList.some((p) => p.rootPath.toLowerCase() === cfg.lastWorkspace.toLowerCase())) {
           const p = await window.antigravity.projects.create(cfg.lastWorkspace);
-          setProjects([p]);
+          setProjects((prev) => [p, ...prev]);
         }
       }
 

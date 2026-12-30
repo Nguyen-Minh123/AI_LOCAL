@@ -177,6 +177,9 @@ async function runSmokeTest(): Promise<void> {
     const gDiff = await fsService.gitDetailedDiff('uncommitted');
     assert(typeof gDiff.isRepo === 'boolean', 'gitDetailedDiff failed');
 
+    const arts = sqlite.listArtifacts(smokeWs);
+    assert(Array.isArray(arts), 'listArtifacts(workspaceRoot) failed');
+
     console.log('[smoke] 10. Verifying built renderer dist/index.html...');
     const distHtml = path.join(__dirname, '..', '..', 'dist', 'index.html');
     assert(fs.existsSync(distHtml), `Missing built renderer: ${distHtml}`);

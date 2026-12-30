@@ -266,7 +266,7 @@ export class SqliteService {
     const db = this.ensure();
     const rows = workspaceRoot
       ? db
-          .prepare('SELECT data_json FROM artifacts WHERE workspace_root = ? OR workspace_root = "" ORDER BY created_at DESC LIMIT 200')
+          .prepare("SELECT data_json FROM artifacts WHERE workspace_root = ? OR workspace_root = '' ORDER BY created_at DESC LIMIT 200")
           .all(workspaceRoot)
       : db.prepare('SELECT data_json FROM artifacts ORDER BY created_at DESC LIMIT 200').all();
     const out: ArtifactRecord[] = [];
