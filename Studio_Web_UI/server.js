@@ -522,10 +522,15 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Native Windows Folder Picker Dialog (fallback)
+  // Native Modern Windows File Explorer Folder Picker (always-on-top, crisp HiDPI, full UTF-8 Vietnamese)
   if (req.method === 'POST' && pathname === '/api/workspace/browse') {
-    const psScript = `Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description = 'Chon thu muc du an cho MinhPhe studio'; $f.SelectedPath = '${workspaceState.active.replace(/'/g, "''")}'; $top = New-Object System.Windows.Forms.Form; $top.TopMost = $true; if ($f.ShowDialog($top) -eq 'OK') { Write-Output $f.SelectedPath }`;
-    execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', psScript], { timeout: 60000 }, (err, stdout) => {
+    const pickerPy = path.join(__dirname, 'pick_folder.py');
+    const initialDir = fs.existsSync(workspaceState.active) ? workspaceState.active : DEFAULT_PROJECTS_DIR;
+    execFile('python.exe', ['-X', 'utf8', pickerPy, initialDir], {
+      timeout: 120000,
+      windowsHide: true,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+    }, (err, stdout) => {
       const picked = (stdout || '').trim();
       if (!picked) return sendJson(res, 200, { cancelled: true });
       if (!isSafeWorkspaceDir(picked)) return sendJson(res, 403, { error: 'Không cho phép mở thư mục hệ thống!' });

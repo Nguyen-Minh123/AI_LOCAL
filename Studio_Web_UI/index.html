@@ -2820,10 +2820,29 @@ async function loadWorkspaceTree() {
 
 let fbCurrentDir = '';
 let fbParentDir = '';
+let browseBusy = false;
 
-function browseWorkspace() {
-  document.getElementById('folderModal').classList.add('open');
-  fbLoadDir(wsPath || 'D:\\AI_Models\\Projects');
+async function browseWorkspace() {
+  if (browseBusy) return;
+  browseBusy = true;
+  try {
+    const r = await fetch('/api/workspace/browse', { method: 'POST' });
+    const d = await r.json();
+    if (d.error) { alert(d.error); return; }
+    if (d.ok) {
+      wsOpenFile = '';
+      document.getElementById('wsEditor').value = '';
+      document.getElementById('wsActiveFile').textContent = t('no_file_open');
+      await loadWorkspaceTree();
+      await refreshSidebarProjects();
+    }
+  } catch (_) {
+    // Fallback to built-in modal only if native File Explorer could not launch
+    document.getElementById('folderModal').classList.add('open');
+    fbLoadDir(wsPath || 'D:\\AI_Models\\Projects');
+  } finally {
+    browseBusy = false;
+  }
 }
 
 function closeFolderBrowser() {
