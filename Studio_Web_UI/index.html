@@ -626,7 +626,7 @@
   /* Antigravity-Style 3-Pane Workspace IDE View */
   .ws-layout { display: flex; flex: 1; min-width: 0; width: 100%; height: 100%; overflow: hidden; }
   .ws-explorer {
-    width: 210px; min-width: 170px; background: var(--sidebar); border-right: 1px solid var(--border);
+    width: 220px; min-width: 150px; background: var(--sidebar);
     display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
   }
   .ws-head {
@@ -652,7 +652,7 @@
   .ws-item:hover .ws-item-del { opacity: 0.8; }
   .ws-item-del:hover { opacity: 1; color: var(--red); }
 
-  .ws-center { flex: 1; display: flex; flex-direction: column; min-width: 240px; height: 100%; border-right: 1px solid var(--border); overflow: hidden; }
+  .ws-center { flex: 1; display: flex; flex-direction: column; min-width: 200px; height: 100%; overflow: hidden; }
   .ws-editor-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
   #wsEditor {
     flex: 1; width: 100%; border: none; outline: none; resize: none;
@@ -681,7 +681,7 @@
   }
 
   .ws-terminal {
-    height: 190px; border-top: 1px solid var(--border); background: var(--bg);
+    height: 185px; min-height: 80px; background: var(--bg);
     display: flex; flex-direction: column; flex-shrink: 0;
   }
   .ws-terminal.hidden { display: none; }
@@ -700,9 +700,41 @@
   }
 
   .ws-agent {
-    width: 340px; min-width: 260px; max-width: 36%; background: var(--bg);
+    width: 360px; min-width: 240px; background: var(--bg);
     display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
   }
+
+  /* Draggable Splitters (VS Code / Antigravity style) */
+  .resizer-v {
+    width: 5px; cursor: col-resize; flex-shrink: 0; position: relative; z-index: 30;
+    background: transparent; margin: 0 -2px;
+  }
+  .resizer-v::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 1px;
+    background: var(--border); transition: background 0.14s, width 0.14s, left 0.14s;
+  }
+  .resizer-v:hover::after, .resizer-v.active::after {
+    background: var(--accent); width: 2px; left: 1.5px; opacity: 0.75;
+  }
+  .resizer-h {
+    height: 5px; cursor: row-resize; flex-shrink: 0; position: relative; z-index: 30;
+    background: transparent; margin: -2px 0;
+  }
+  .resizer-h::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 2px; height: 1px;
+    background: var(--border); transition: background 0.14s, height 0.14s, top 0.14s;
+  }
+  .resizer-h:hover::after, .resizer-h.active::after {
+    background: var(--accent); height: 2px; top: 1.5px; opacity: 0.75;
+  }
+  body.sb-collapsed #resizerSidebar { display: none; }
+  #previewPane:not(.open) { width: 0 !important; min-width: 0 !important; }
+  body.resizing-col { cursor: col-resize !important; user-select: none !important; }
+  body.resizing-row { cursor: row-resize !important; user-select: none !important; }
+  body.resizing-col iframe, body.resizing-row iframe { pointer-events: none !important; }
+  body.resizing-col .sidebar, body.resizing-col .preview-pane { transition: none !important; }
+  .studio-grid { display: flex; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+  .studio-controls { width: 350px; min-width: 240px; flex-shrink: 0; border-right: none; }
 
   /* Built-in Visual Folder Picker Modal */
   .fb-modal {
@@ -945,6 +977,7 @@
     </div>
   </div>
 </aside>
+<div id="resizerSidebar" class="resizer-v" title="Kéo để chỉnh độ rộng (Nhấp đúp để đặt lại)"></div>
 
 <main class="main">
   <!-- Ultra-Clean Icon-First Topbar -->
@@ -1015,6 +1048,7 @@
       </div>
 
       <!-- LIVE HTML / WEB / 2D GAME PREVIEW -->
+      <div id="resizerPreview" class="resizer-v" style="display:none;" title="Kéo để chỉnh độ rộng khung Preview"></div>
       <aside id="previewPane" class="preview-pane">
         <div class="preview-head">
           <div class="preview-title">
@@ -1050,7 +1084,7 @@
   <section id="view-workspace" class="view">
     <div class="ws-layout">
       <!-- Explorer -->
-      <div class="ws-explorer">
+      <div id="wsExplorer" class="ws-explorer">
         <div class="ws-head">
           <span id="wsFolderTitle" class="ws-folder-name" title="Workspace">Projects</span>
           <div style="display:flex;gap:1px;">
@@ -1077,6 +1111,7 @@
         </div>
         <div id="wsTree" class="ws-tree"></div>
       </div>
+      <div id="resizerWsLeft" class="resizer-v" title="Kéo để chỉnh độ rộng cây thư mục"></div>
 
       <!-- Center Code Editor + Terminal -->
       <div class="ws-center">
@@ -1118,6 +1153,7 @@
             <iframe id="wsPreviewFrame" sandbox="allow-scripts allow-modals allow-pointer-lock allow-same-origin"></iframe>
           </div>
         </div>
+        <div id="resizerWsTerm" class="resizer-h" title="Kéo để chỉnh chiều cao Terminal"></div>
         <div id="wsTerminal" class="ws-terminal">
           <div id="wsTermOut" class="ws-term-out">MinhPhe studio Terminal (PowerShell)</div>
           <div class="ws-term-in-row">
@@ -1128,7 +1164,8 @@
       </div>
 
       <!-- Right Pane: AI Coding Agent (Auto-creates & edits project files) -->
-      <div class="ws-agent">
+      <div id="resizerWsRight" class="resizer-v" title="Kéo để chỉnh độ rộng khung Agent"></div>
+      <div id="wsAgent" class="ws-agent">
         <div class="ws-head">
           <div id="agentModelPicker" class="mp-picker down">
             <button type="button" class="mp-trigger" style="height:28px;font-size:12px;" onclick="toggleModelMenu('agentModelPicker', event)">
@@ -1171,7 +1208,7 @@
   <!-- VIEW 2: OFFLINE IMAGE STUDIO -->
   <section id="view-image" class="view">
     <div class="studio-grid">
-      <div class="studio-controls">
+      <div id="imgControlsPane" class="studio-controls">
         <div class="field">
           <label data-i18n="img_presets_label">Mẫu nhanh (Game • Icon • Texture • Web)</label>
           <div class="preset-rail">
@@ -1242,6 +1279,7 @@
         </button>
         <div id="imgStatusMsg" style="font-size:11.8px;color:var(--accent);text-align:center;"></div>
       </div>
+      <div id="resizerImg" class="resizer-v" title="Kéo để chỉnh độ rộng bảng điều khiển"></div>
 
       <div class="studio-gallery">
         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1948,6 +1986,7 @@ function renderMarkdown(text) {
 function openPreview(encodedHtml) {
   lastPreviewHtml = decodeURIComponent(encodedHtml);
   document.getElementById('previewPane').classList.add('open');
+  document.getElementById('resizerPreview').style.display = 'block';
   document.getElementById('togglePreviewBtn').classList.add('active');
   document.getElementById('previewFrame').srcdoc = lastPreviewHtml;
 }
@@ -1955,6 +1994,7 @@ function togglePreviewPane(forceState) {
   const pane = document.getElementById('previewPane');
   const open = typeof forceState === 'boolean' ? forceState : !pane.classList.contains('open');
   pane.classList.toggle('open', open);
+  document.getElementById('resizerPreview').style.display = open ? 'block' : 'none';
   document.getElementById('togglePreviewBtn').classList.toggle('active', open);
   if (open && !lastPreviewHtml) {
     document.getElementById('previewFrame').srcdoc = `<!DOCTYPE html><html><body style="font-family:Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#000000;color:#8e8e8e;text-align:center;padding:24px;"><div><p style="font-size:14px;">${t('preview_empty')}</p></div></body></html>`;
@@ -3087,8 +3127,10 @@ function reloadWsPreview() {
 
 function toggleWsTerminal() {
   const el = document.getElementById('wsTerminal');
-  el.classList.toggle('hidden');
-  document.getElementById('wsTermToggleBtn').classList.toggle('active', !el.classList.contains('hidden'));
+  const hidden = el.classList.toggle('hidden');
+  const rh = document.getElementById('resizerWsTerm');
+  if (rh) rh.style.display = hidden ? 'none' : 'block';
+  document.getElementById('wsTermToggleBtn').classList.toggle('active', !hidden);
 }
 
 async function runWorkspaceCommand(cmd) {
@@ -3864,6 +3906,61 @@ setupAutocomplete(chatInputEl, 'chatAcPopup');
 setupAutocomplete(agentInputEl, 'agentAcPopup');
 loadAgStoreFromServer();
 
+/* ================= DRAGGABLE SPLIT RESIZERS (VS CODE / ANTIGRAVITY) ================= */
+function bindResizer({ resizerId, targetId, axis, side, min, max, defaultSize, storageKey }) {
+  const handle = document.getElementById(resizerId);
+  const target = document.getElementById(targetId);
+  if (!handle || !target) return;
+
+  const saved = Number(localStorage.getItem(storageKey));
+  if (saved && saved >= min && saved <= max) {
+    if (axis === 'x') target.style.width = saved + 'px';
+    else target.style.height = saved + 'px';
+  }
+
+  handle.addEventListener('dblclick', () => {
+    localStorage.removeItem(storageKey);
+    if (axis === 'x') target.style.width = defaultSize + 'px';
+    else target.style.height = defaultSize + 'px';
+  });
+
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const startPos = axis === 'x' ? e.clientX : e.clientY;
+    const startSize = axis === 'x' ? target.getBoundingClientRect().width : target.getBoundingClientRect().height;
+    handle.classList.add('active');
+    document.body.classList.add(axis === 'x' ? 'resizing-col' : 'resizing-row');
+
+    const onMove = (ev) => {
+      const curPos = axis === 'x' ? ev.clientX : ev.clientY;
+      const delta = (side === 'right' || side === 'bottom') ? (startPos - curPos) : (curPos - startPos);
+      const next = Math.max(min, Math.min(max, Math.round(startSize + delta)));
+      if (axis === 'x') target.style.width = next + 'px';
+      else target.style.height = next + 'px';
+    };
+    const onUp = () => {
+      handle.classList.remove('active');
+      document.body.classList.remove('resizing-col', 'resizing-row');
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      const finalSize = axis === 'x' ? Math.round(target.getBoundingClientRect().width) : Math.round(target.getBoundingClientRect().height);
+      if (finalSize >= min) localStorage.setItem(storageKey, String(finalSize));
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+}
+
+function initAllResizers() {
+  bindResizer({ resizerId: 'resizerSidebar', targetId: 'sidebar', axis: 'x', side: 'left', min: 180, max: 460, defaultSize: 264, storageKey: 'mp_w_sidebar' });
+  bindResizer({ resizerId: 'resizerPreview', targetId: 'previewPane', axis: 'x', side: 'right', min: 260, max: 1100, defaultSize: 560, storageKey: 'mp_w_preview' });
+  bindResizer({ resizerId: 'resizerWsLeft', targetId: 'wsExplorer', axis: 'x', side: 'left', min: 150, max: 480, defaultSize: 220, storageKey: 'mp_w_ws_left' });
+  bindResizer({ resizerId: 'resizerWsRight', targetId: 'wsAgent', axis: 'x', side: 'right', min: 240, max: 760, defaultSize: 360, storageKey: 'mp_w_ws_right' });
+  bindResizer({ resizerId: 'resizerWsTerm', targetId: 'wsTerminal', axis: 'y', side: 'bottom', min: 80, max: 500, defaultSize: 185, storageKey: 'mp_h_ws_term' });
+  bindResizer({ resizerId: 'resizerImg', targetId: 'imgControlsPane', axis: 'x', side: 'left', min: 240, max: 560, defaultSize: 350, storageKey: 'mp_w_img_ctrl' });
+}
+
+initAllResizers();
 initTheme();
 applyLang(currentLang);
 refreshStatus();
