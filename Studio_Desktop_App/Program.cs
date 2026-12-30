@@ -9,101 +9,57 @@ namespace MinhPheStudioLauncher
 {
     static class Program
     {
-        private const string AppUrl = "http://127.0.0.1:3080";
+        private const string FallbackAppUrl = "http://127.0.0.1:3080";
 
         [STAThread]
         static void Main()
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-            string serverJs = Path.Combine(baseDir, "Studio_Web_UI", "server.js");
-            string profileDir = Path.Combine(baseDir, "System", "AppProfile");
+            string electronExe = Path.Combine(baseDir, "Antigravity_IDE", "node_modules", "electron", "dist", "electron.exe");
+            string ideDir = Path.Combine(baseDir, "Antigravity_IDE");
+            string builtMain = Path.Combine(ideDir, "dist-electron", "main", "main.js");
 
-            if (!File.Exists(serverJs))
+            EnsureIsolatedDirs(baseDir);
+
+            // Primary mode: launch full Electron Antigravity IDE clone
+            if (File.Exists(electronExe) && File.Exists(builtMain))
             {
-                MessageBox.Show(
-                    "Khong tim thay Studio_Web_UI\\server.js trong thu muc:\n" + baseDir,
-                    "MinhPhe studio",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error
-                );
+                var psi = new ProcessStartInfo
+                {
+                    FileName = electronExe,
+                    Arguments = "\"" + ideDir + "\"",
+                    WorkingDirectory = ideDir,
+                    UseShellExecute = false
+                };
+                ApplyIsolatedEnv(psi, baseDir);
+
+                Process ideProc = Process.Start(psi);
+                if (ideProc != null)
+                {
+                    ideProc.WaitForExit();
+                }
+
+                // Ensure any lingering AI / GPU processes spawned during session are cleaned up
+                CleanupAiProcesses();
                 return;
             }
 
-            Directory.CreateDirectory(profileDir);
+            // Fallback mode: legacy Studio_Web_UI server if Electron build is missing
+            LaunchLegacyWebStudio(baseDir);
+        }
+
+        private static void EnsureIsolatedDirs(string baseDir)
+        {
             Directory.CreateDirectory(Path.Combine(baseDir, "System", "Home", "AppData", "Local"));
             Directory.CreateDirectory(Path.Combine(baseDir, "System", "Home", "AppData", "Roaming"));
             Directory.CreateDirectory(Path.Combine(baseDir, "System", "Temp"));
             Directory.CreateDirectory(Path.Combine(baseDir, "System", "Logs"));
-
-            Process nodeProc = null;
-            bool startedServerHere = false;
-
-            if (!IsServerOnline())
-            {
-                nodeProc = StartLocalServer(baseDir, serverJs);
-                startedServerHere = (nodeProc != null);
-                if (!WaitForServer(8000))
-                {
-                    MessageBox.Show(
-                        "Khong the khoi dong may chu cuc bo Node.js (hay dam bao may da cai Node.js).",
-                        "MinhPhe studio",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error
-                    );
-                    TryKill(nodeProc);
-                    return;
-                }
-            }
-
-            string browserExe = FindBrowserExecutable();
-            if (string.IsNullOrEmpty(browserExe))
-            {
-                // Fallback to default browser if neither Edge nor Chrome exists
-                Process.Start(new ProcessStartInfo(AppUrl) { UseShellExecute = true });
-                return;
-            }
-
-            string args = string.Format(
-                "--app={0} --user-data-dir=\"{1}\" --window-size=1440,880 --no-first-run --no-default-browser-check --disable-features=msEdgeSidebarV2",
-                AppUrl,
-                profileDir
-            );
-
-            Process appProc = Process.Start(new ProcessStartInfo
-            {
-                FileName = browserExe,
-                Arguments = args,
-                WorkingDirectory = baseDir,
-                UseShellExecute = false
-            });
-
-            if (appProc != null)
-            {
-                appProc.WaitForExit();
-            }
-
-            // Window closed -> Shut down local AI backend & Ollama to free 100% RAM and RTX 5060 VRAM
-            RequestGracefulShutdown();
-            Thread.Sleep(450);
-
-            if (startedServerHere && nodeProc != null && !nodeProc.HasExited)
-            {
-                TryKill(nodeProc);
-            }
+            Directory.CreateDirectory(Path.Combine(baseDir, "System", "ElectronData", "screenshots"));
+            Directory.CreateDirectory(Path.Combine(baseDir, "Projects"));
         }
 
-        private static Process StartLocalServer(string baseDir, string serverJs)
+        private static void ApplyIsolatedEnv(ProcessStartInfo psi, string baseDir)
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "node.exe",
-                Arguments = "\"" + serverJs + "\"",
-                WorkingDirectory = baseDir,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden
-            };
-
             string homeDir = Path.Combine(baseDir, "System", "Home");
             string tempDir = Path.Combine(baseDir, "System", "Temp");
             psi.EnvironmentVariables["USERPROFILE"] = homeDir;
@@ -115,14 +71,68 @@ namespace MinhPheStudioLauncher
             psi.EnvironmentVariables["TMP"] = tempDir;
             psi.EnvironmentVariables["OLLAMA_MODELS"] = Path.Combine(baseDir, "Kho_Du_Lieu_Models");
             psi.EnvironmentVariables["OLLAMA_HOST"] = "127.0.0.1:11434";
+        }
 
-            try
+        private static void LaunchLegacyWebStudio(string baseDir)
+        {
+            string serverJs = Path.Combine(baseDir, "Studio_Web_UI", "server.js");
+            string profileDir = Path.Combine(baseDir, "System", "AppProfile");
+            if (!File.Exists(serverJs))
             {
-                return Process.Start(psi);
+                MessageBox.Show(
+                    "Khong tim thay Antigravity_IDE hoac Studio_Web_UI\\server.js trong:\n" + baseDir,
+                    "MinhPhe studio",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+                return;
             }
-            catch
+            Directory.CreateDirectory(profileDir);
+
+            Process nodeProc = null;
+            bool startedHere = false;
+            if (!IsServerOnline())
             {
-                return null;
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "node.exe",
+                    Arguments = "\"" + serverJs + "\"",
+                    WorkingDirectory = baseDir,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                };
+                ApplyIsolatedEnv(psi, baseDir);
+                nodeProc = Process.Start(psi);
+                startedHere = (nodeProc != null);
+                WaitForServer(8000);
+            }
+
+            string browserExe = FindBrowserExecutable();
+            if (string.IsNullOrEmpty(browserExe))
+            {
+                Process.Start(new ProcessStartInfo(FallbackAppUrl) { UseShellExecute = true });
+                return;
+            }
+
+            Process appProc = Process.Start(new ProcessStartInfo
+            {
+                FileName = browserExe,
+                Arguments = string.Format(
+                    "--app={0} --user-data-dir=\"{1}\" --window-size=1440,880 --no-first-run --no-default-browser-check",
+                    FallbackAppUrl,
+                    profileDir
+                ),
+                WorkingDirectory = baseDir,
+                UseShellExecute = false
+            });
+            if (appProc != null) appProc.WaitForExit();
+
+            RequestGracefulShutdown();
+            Thread.Sleep(400);
+            if (startedHere && nodeProc != null && !nodeProc.HasExited)
+            {
+                try { nodeProc.Kill(); } catch { }
             }
         }
 
@@ -146,7 +156,7 @@ namespace MinhPheStudioLauncher
         {
             try
             {
-                var req = (HttpWebRequest)WebRequest.Create(AppUrl + "/api/status");
+                var req = (HttpWebRequest)WebRequest.Create(FallbackAppUrl + "/api/status");
                 req.Method = "GET";
                 req.Timeout = 800;
                 using (var resp = (HttpWebResponse)req.GetResponse())
@@ -154,54 +164,46 @@ namespace MinhPheStudioLauncher
                     return resp.StatusCode == HttpStatusCode.OK;
                 }
             }
-            catch
-            {
-                return false;
-            }
+            catch { return false; }
         }
 
-        private static bool WaitForServer(int timeoutMs)
+        private static void WaitForServer(int timeoutMs)
         {
             var sw = Stopwatch.StartNew();
             while (sw.ElapsedMilliseconds < timeoutMs)
             {
-                if (IsServerOnline()) return true;
+                if (IsServerOnline()) return;
                 Thread.Sleep(150);
             }
-            return false;
         }
 
         private static void RequestGracefulShutdown()
         {
             try
             {
-                var req = (HttpWebRequest)WebRequest.Create(AppUrl + "/api/shutdown");
+                var req = (HttpWebRequest)WebRequest.Create(FallbackAppUrl + "/api/shutdown");
                 req.Method = "POST";
                 req.ContentLength = 0;
-                req.Timeout = 2500;
+                req.Timeout = 2000;
                 using (var resp = (HttpWebResponse)req.GetResponse()) { }
             }
-            catch
-            {
-                // Fallback kill if server already exited
-                try
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "taskkill.exe",
-                        Arguments = "/F /IM ollama.exe /IM ollama_llama_server.exe /IM sd-cli.exe",
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        WindowStyle = ProcessWindowStyle.Hidden
-                    });
-                }
-                catch { }
-            }
+            catch { CleanupAiProcesses(); }
         }
 
-        private static void TryKill(Process p)
+        private static void CleanupAiProcesses()
         {
-            try { if (p != null && !p.HasExited) p.Kill(); } catch { }
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "taskkill.exe",
+                    Arguments = "/F /IM ollama_llama_server.exe /IM sd-cli.exe",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+            }
+            catch { }
         }
     }
 }

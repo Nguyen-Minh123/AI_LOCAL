@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Grok-style pure matte black squircle with subtle edge hairline -->
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="#050507"/>
+  <rect x="3.75" y="3.75" width="56.5" height="56.5" rx="15.25" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+  <!-- Pure white rotated M (matching reference orientation), bold rounded minimalist geometry -->
+  <path d="M45.5 17.5H20.5C18.4 17.5 17.4 20.1 19 21.5L31.8 32L19 42.5C17.4 43.9 18.4 46.5 20.5 46.5H45.5"
+        stroke="#FFFFFF" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

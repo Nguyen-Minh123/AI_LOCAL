@@ -8,12 +8,16 @@ Hệ thống tập trung tối ưu cho **lập trình các dự án lớn (Web, 
 
 ## ✨ Tính Năng Nổi Bật
 
-* **🌐 Web AI Studio 100% Offline (`Studio_Web_UI/`)**: Giao diện web hiện đại không phụ thuộc thư viện bên ngoài (chạy bằng Node.js chuẩn, không cần `npm install`), gồm:
-  * **Phòng Lập Trình, Phân Tích & Đọc Ảnh**: Chuyển đổi nhanh các mô hình theo nhóm, hiển thị hộp suy nghĩ `<think>`, sao chép/tải file code 1 chạm, dán ảnh màn hình lỗi hoặc bản vẽ UI bằng `Ctrl + V`.
-  * **Xưởng Vẽ AI Offline (Game / App / Web)**: Tích hợp nút **✨ Dịch Tiếng Việt → Prompt Anh** bằng AI cục bộ và chế độ **🔁 Seamless Texture (`--circular`)** tạo vật liệu 3D lặp không viền cho Unity / Godot / Unreal.
-  * **Quản lý VRAM thông minh**: Tự động giải phóng VRAM LLM trước khi vẽ ảnh để chạy mượt trên GPU 8 GB VRAM.
-* **🔌 Tích hợp VS Code Copilot Offline**: Có sẵn cấu hình `Continue` (`cau_hinh_vscode_continue.json`) kết hợp mô hình Autocomplete siêu tốc + Embedding đọc hiểu toàn bộ thư mục dự án (`@codebase`).
-* **📦 Thiết kế Portable sạch 100%**: Mọi biến môi trường (`USERPROFILE`, `OLLAMA_MODELS`, `TEMP`, `LOGS`) đều được cô lập trong thư mục dự án.
+* **🚀 MinhPhe studio — Antigravity IDE Clone (`Antigravity_IDE/`):** Môi trường phát triển AI Agentic chạy desktop độc lập bằng **Electron 35 + React 19 + TypeScript + Vite + Tailwind CSS + Monaco Editor + xterm.js + SQLite (`node:sqlite`)**, 100% cô lập trên ổ `D:`:
+  * **Giao diện Google Antigravity Dark** (`#171717` / `#1D1D1D` / `#181818` / `#8AB4F8`) kèm 2 theme tùy chọn (`OLED Black`, `Light`), song ngữ **VI / EN**, kéo co giãn mọi khung và thanh tiêu đề tùy biến.
+  * **Monaco Editor hoàn chỉnh (100% Offline workers):** Nhiều tab, chia đôi màn hình (Editor / Browser), syntax highlighting, IntelliSense, minimap, lưu (`Ctrl+S`), Command Palette (`Ctrl+P` / `Ctrl+K`), và xem trực tiếp tài liệu PDF/DOCX/XLSX/PPTX + ảnh kèm OCR Vision (`qwen3.5:4b`).
+  * **Multi-Agent Manager & Tool Calling thực tế:** Tạo/chạy song song nhiều AI Agent với 8+1 trạng thái vòng đời (`idle`, `planning`, `working`, `waiting_approval`, `running_tools`, `reviewing`, `completed`, `failed`, `paused`), khóa tệp chống ghi đè, cổng phê duyệt (Approve/Reject), duyệt Diff (`Approve`/`Revert`) và 11 công cụ thật (`read_file`, `write_file`, `edit_file`, `delete_file`, `list_directory`, `search_files`, `execute_terminal`, `run_tests`, `inspect_project`, `open_browser`, `capture_screenshot`).
+  * **Đa nhà cung cấp AI (Modular Provider Router):** Chạy offline qua **Ollama (9 model RTX 5060)** hoặc kết nối **Google Gemini, Anthropic Claude, OpenAI, OpenAI-Compatible** với API Key mã hóa an toàn bằng Windows DPAPI (`safeStorage`) lưu trong SQLite.
+  * **Trình duyệt tích hợp (`<webview>`) + Preview Server (`127.0.0.1:3099`):** Chụp ảnh màn hình thành Artifact, nút **AI soi UI**, xem & lọc toàn bộ Artifacts (`Plans`, `Diffs`, `Screenshots`, `Tests`).
+  * **Bottom Panel 6 tab:** Terminal đa phiên PowerShell/CMD (`@xterm/xterm`), Problems trực tiếp từ Monaco, Output, Debug Console, Ports scanner (1 chạm mở Browser) và Agent Logs.
+* **🌐 Web AI Studio dự phòng (`Studio_Web_UI/`):** Giao diện web nhẹ không phụ thuộc thư viện bên ngoài (Node.js thuần), vẫn giữ nguyên đầy đủ tính năng cũ.
+* **🔌 Tích hợp VS Code Copilot Offline:** Có sẵn cấu hình `Continue` (`cau_hinh_vscode_continue.json`) kết hợp mô hình Autocomplete siêu tốc + Embedding đọc hiểu toàn bộ thư mục dự án (`@codebase`).
+* **📦 Thiết kế Portable sạch 100%:** Mọi biến môi trường (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `OLLAMA_MODELS`, `TEMP`, `ElectronData`, `SQLite`) đều được cô lập trong `D:\AI_Models`.
 
 ---
 
@@ -48,8 +52,9 @@ Hệ thống tập trung tối ưu cho **lập trình các dự án lớn (Web, 
 
 ## ▶️ Cách Sử Dụng
 
-* **Mở Ứng Dụng Desktop Độc Lập (Khuyên dùng — giống Antigravity):** Nhấp đúp **`MinhPhe_Studio.exe`** (có thể chuột phải → **Pin to taskbar** để ghim ra thanh tác vụ). Cửa sổ ứng dụng nền đen riêng sẽ mở ra không có thanh địa chỉ trình duyệt, hỗ trợ **Workspace Agent** đọc/tạo/sửa file dự án & chạy Terminal cục bộ; khi đóng cửa sổ App, hệ thống **tự động tắt toàn bộ AI ngầm** để giải phóng 100% RAM và card RTX 5060.
-* **Mở Bằng Trình Duyệt Thường:** Nhấp đúp `KHOI_DONG_AI_STUDIO.bat` → mở tại `http://127.0.0.1:3080`.
+* **Mở Ứng Dụng Desktop Antigravity IDE (Khuyên dùng):** Nhấp đúp **`MinhPhe_Studio.exe`** (hoặc `KHOI_DONG_ANTIGRAVITY_IDE.bat`). Khi đóng cửa sổ App, hệ thống **tự động tắt toàn bộ tiến trình AI ngầm và Terminal** để giải phóng 100% RAM và card RTX 5060.
+* **Build lại Antigravity IDE (nếu chỉnh sửa mã nguồn):** Vào `D:\AI_Models\Antigravity_IDE` và chạy `npm run build`.
+* **Mở Bản Web Dự Phòng:** Nhấp đúp `KHOI_DONG_AI_STUDIO.bat` → mở tại `http://127.0.0.1:3080`.
 * **Chat Nhanh Trong Terminal:** Nhấp đúp `CHAT_NHANH_TERMINAL.bat` hoặc các file `.bat` trong từng thư mục nhóm `01`–`04`.
 * **Tắt Thủ Công Mọi Tiến Trình AI:** Nhấp đúp `TAT_TAT_CA_AI.bat`.
 * **Xem Hướng Dẫn Chi Tiết Offline:** Mở `HUONG_DAN_SU_DUNG.html` hoặc `HUONG_DAN_SU_DUNG.md`.

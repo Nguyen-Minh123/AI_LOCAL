@@ -1,0 +1,670 @@
+import fs from 'fs';
+import path from 'path';
+import {
+  AgentLogEntry,
+  AgentMode,
+  AgentRecord,
+  AgentStep,
+  ArtifactRecord,
+  ChatAttachment,
+  FileDiffRecord,
+  PendingApproval,
+  ProviderId,
+  ToolCallRecord,
+  ToolName,
+} from '../../../shared/types';
+import { SqliteService } from '../db/sqliteService';
+import { ProviderRouter, UnifiedChatMessage } from '../ai/providerRouter';
+import { FsService } from '../filesystem/fsService';
+import { ToolExecutor } from './toolExecutor';
+
+const VALID_TOOLS = new Set<ToolName>([
+  'read_file',
+  'write_file',
+  'edit_file',
+  'delete_file',
+  'list_directory',
+  'search_files',
+  'execute_terminal',
+  'run_tests',
+  'inspect_project',
+  'open_browser',
+  'capture_screenshot',
+]);
+
+interface RuntimeControl {
+  abort: AbortController;
+  paused: boolean;
+  resumeResolvers: Array<() => void>;
+}
+
+export class AgentOrchestrator {
+  private sqlite: SqliteService;
+  private providerRouter: ProviderRouter;
+  private fsService: FsService;
+  private toolExecutor: ToolExecutor;
+
+  private agents = new Map<string, AgentRecord>();
+  private controls = new Map<string, RuntimeControl>();
+  private approvalWaiters = new Map<string, (approved: boolean) => void>();
+  private screenshotWaiters = new Map<string, (art: ArtifactRecord | null) => void>();
+
+  private onAgentUpdated: ((agent: AgentRecord) => void) | null = null;
+  private onAgentDeleted: ((agentId: string) => void) | null = null;
+  private onLogCb: ((entry: AgentLogEntry) => void) | null = null;
+  private onArtifactCreated: ((art: ArtifactRecord) => void) | null = null;
+  private onOpenBrowser: ((url: string, agentId: string) => void) | null = null;
+  private onRequestScreenshot: ((payload: { requestId: string; url?: string; label?: string; agentId?: string }) => void) | null = null;
+
+  constructor(
+    sqlite: SqliteService,
+    providerRouter: ProviderRouter,
+    fsService: FsService,
+    toolExecutor: ToolExecutor
+  ) {
+    this.sqlite = sqlite;
+    this.providerRouter = providerRouter;
+    this.fsService = fsService;
+    this.toolExecutor = toolExecutor;
+
+    // Load persisted agents from SQLite
+    for (const ag of this.sqlite.listAgents()) {
+      this.agents.set(ag.id, ag);
+    }
+  }
+
+  public setListeners(cbs: {
+    onAgentUpdated: (agent: AgentRecord) => void;
+    onAgentDeleted: (agentId: string) => void;
+    onLog: (entry: AgentLogEntry) => void;
+    onArtifactCreated: (art: ArtifactRecord) => void;
+    onOpenBrowser: (url: string, agentId: string) => void;
+    onRequestScreenshot: (payload: { requestId: string; url?: string; label?: string; agentId?: string }) => void;
+  }): void {
+    this.onAgentUpdated = cbs.onAgentUpdated;
+    this.onAgentDeleted = cbs.onAgentDeleted;
+    this.onLogCb = cbs.onLog;
+    this.onArtifactCreated = cbs.onArtifactCreated;
+    this.onOpenBrowser = cbs.onOpenBrowser;
+    this.onRequestScreenshot = cbs.onRequestScreenshot;
+  }
+
+  public listAgents(): AgentRecord[] {
+    return Array.from(this.agents.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  public getAgent(id: string): AgentRecord | undefined {
+    return this.agents.get(id);
+  }
+
+  public createAgent(input: {
+    name?: string;
+    task?: string;
+    provider?: ProviderId;
+    model?: string;
+    mode?: AgentMode;
+  }): AgentRecord {
+    const settings = this.sqlite.getSettings();
+    const id = `ag-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const count = this.agents.size + 1;
+    const agent: AgentRecord = {
+      id,
+      name: input.name?.trim() || `Agent ${count}`,
+      task: input.task?.trim() || '',
+      workspaceRoot: this.fsService.getWorkspaceRoot() || settings.lastWorkspace || '',
+      provider: input.provider || settings.defaultProvider || 'ollama',
+      model: input.model || settings.defaultModel || 'qwen2.5-coder:7b',
+      mode: input.mode || 'agent',
+      state: 'idle',
+      steps: [],
+      messages: [],
+      toolHistory: [],
+      diffs: [],
+      pendingApproval: null,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    this.agents.set(id, agent);
+    this.persistAndEmit(agent);
+    this.log(agent, 'info', `Created ${agent.name} (${agent.provider}:${agent.model})`);
+    return agent;
+  }
+
+  public deleteAgent(agentId: string): void {
+    this.stopAgent(agentId);
+    this.agents.delete(agentId);
+    this.sqlite.deleteAgent(agentId);
+    this.toolExecutor.releaseLocksForAgent(agentId);
+    this.onAgentDeleted?.(agentId);
+  }
+
+  public pauseAgent(agentId: string): void {
+    const ctrl = this.controls.get(agentId);
+    const ag = this.agents.get(agentId);
+    if (!ctrl || !ag) return;
+    ctrl.paused = true;
+    ag.state = 'paused';
+    this.persistAndEmit(ag);
+    this.log(ag, 'warn', 'Paused by user.');
+  }
+
+  public resumeAgent(agentId: string): void {
+    const ctrl = this.controls.get(agentId);
+    const ag = this.agents.get(agentId);
+    if (!ctrl || !ag) return;
+    ctrl.paused = false;
+    ag.state = 'working';
+    const waiters = ctrl.resumeResolvers.splice(0);
+    waiters.forEach((fn) => fn());
+    this.persistAndEmit(ag);
+    this.log(ag, 'info', 'Resumed by user.');
+  }
+
+  public stopAgent(agentId: string): void {
+    const ctrl = this.controls.get(agentId);
+    const ag = this.agents.get(agentId);
+    if (ctrl) {
+      ctrl.abort.abort();
+      ctrl.paused = false;
+      ctrl.resumeResolvers.splice(0).forEach((fn) => fn());
+      this.controls.delete(agentId);
+    }
+    if (ag?.pendingApproval) {
+      const waiter = this.approvalWaiters.get(ag.pendingApproval.id);
+      if (waiter) {
+        this.approvalWaiters.delete(ag.pendingApproval.id);
+        waiter(false);
+      }
+      ag.pendingApproval = null;
+    }
+    this.toolExecutor.releaseLocksForAgent(agentId);
+    if (ag && ag.state !== 'completed' && ag.state !== 'failed') {
+      ag.state = 'idle';
+      this.persistAndEmit(ag);
+      this.log(ag, 'warn', 'Stopped by user.');
+    }
+  }
+
+  public resolveApproval(approvalId: string, approved: boolean): void {
+    const fn = this.approvalWaiters.get(approvalId);
+    if (fn) {
+      this.approvalWaiters.delete(approvalId);
+      fn(approved);
+    }
+  }
+
+  public submitScreenshotResult(requestId: string, art: ArtifactRecord | null): void {
+    const fn = this.screenshotWaiters.get(requestId);
+    if (fn) {
+      this.screenshotWaiters.delete(requestId);
+      fn(art);
+    }
+  }
+
+  public applyDiffDecision(diffId: string, decision: 'approve' | 'revert'): { ok: boolean; error?: string } {
+    for (const ag of this.agents.values()) {
+      const diff = ag.diffs.find((d) => d.id === diffId);
+      if (!diff) continue;
+      if (decision === 'approve') {
+        diff.status = 'approved';
+        this.persistAndEmit(ag);
+        this.log(ag, 'success', `Approved change: ${diff.relativePath}`);
+        return { ok: true };
+      }
+      // Revert
+      try {
+        if (diff.action === 'create') {
+          if (fs.existsSync(diff.filePath)) fs.rmSync(diff.filePath, { force: true });
+        } else {
+          fs.mkdirSync(path.dirname(diff.filePath), { recursive: true });
+          fs.writeFileSync(diff.filePath, diff.beforeContent, 'utf8');
+        }
+        diff.status = 'reverted';
+        this.persistAndEmit(ag);
+        this.log(ag, 'warn', `Reverted change: ${diff.relativePath}`);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: (err as Error).message };
+      }
+    }
+    return { ok: false, error: 'Diff record not found.' };
+  }
+
+  public async sendMessage(
+    agentId: string,
+    content: string,
+    opts?: { attachments?: ChatAttachment[]; provider?: ProviderId; model?: string; mode?: AgentMode }
+  ): Promise<{ ok: boolean; error?: string }> {
+    const ag = this.agents.get(agentId);
+    if (!ag) return { ok: false, error: 'Agent not found.' };
+    if (this.controls.has(agentId)) {
+      return { ok: false, error: 'Agent is currently busy. Pause or Stop first.' };
+    }
+
+    // Update config if provided
+    if (opts?.provider) ag.provider = opts.provider;
+    if (opts?.model) ag.model = opts.model;
+    if (opts?.mode) ag.mode = opts.mode;
+    if (this.fsService.getWorkspaceRoot()) {
+      ag.workspaceRoot = this.fsService.getWorkspaceRoot();
+    }
+    if (!ag.task && content.trim()) {
+      ag.task = content.trim().slice(0, 120);
+    }
+
+    ag.error = undefined;
+    ag.messages.push({
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      role: 'user',
+      content,
+      attachments: opts?.attachments,
+      createdAt: Date.now(),
+    });
+    ag.state = ag.mode === 'plan' ? 'planning' : 'working';
+    this.persistAndEmit(ag);
+
+    // Run asynchronously so IPC returns immediately while UI streams updates
+    this.runAgentLoop(ag, opts?.attachments).catch((err) => {
+      ag.state = 'failed';
+      ag.error = (err as Error).message;
+      this.persistAndEmit(ag);
+      this.log(ag, 'error', `Agent failed: ${(err as Error).message}`);
+    });
+    return { ok: true };
+  }
+
+  private async runAgentLoop(ag: AgentRecord, attachments?: ChatAttachment[]): Promise<void> {
+    const ctrl: RuntimeControl = { abort: new AbortController(), paused: false, resumeResolvers: [] };
+    this.controls.set(ag.id, ctrl);
+    const settings = this.sqlite.getSettings();
+    const maxIterations = Math.max(1, Math.min(20, settings.agentMaxIterations || 12));
+
+    try {
+      const systemPrompt = this.buildSystemPrompt(ag);
+      const history: UnifiedChatMessage[] = [{ role: 'system', content: systemPrompt }];
+
+      for (const m of ag.messages) {
+        if (m.role === 'user' || m.role === 'assistant') {
+          let text = m.content;
+          if (m.attachments?.length) {
+            const docBlocks = m.attachments
+              .filter((a) => a.kind !== 'image' && a.textContent)
+              .map((a) => `\n[Attached file: ${a.name}]\n\`\`\`\n${a.textContent?.slice(0, 16000)}\n\`\`\``)
+              .join('\n');
+            text = `${text}${docBlocks}`;
+          }
+          const imgs = m.attachments
+            ?.filter((a) => a.kind === 'image' && a.base64)
+            .map((a) => a.base64!);
+          history.push({
+            role: m.role,
+            content: text,
+            ...(imgs && imgs.length > 0 ? { images: imgs } : {}),
+          });
+        } else if (m.role === 'tool') {
+          history.push({ role: 'user', content: `[TOOL RESULT]\n${m.content}` });
+        }
+      }
+
+      // Auto-warn if image attached on non-vision local model
+      const hasImages = attachments?.some((a) => a.kind === 'image');
+      if (hasImages && ag.provider === 'ollama' && !ag.model.includes('3.5') && !ag.model.includes('vision') && !ag.model.includes('gemma4')) {
+        this.log(ag, 'warn', `Model "${ag.model}" may not support vision. Consider switching to Qwen 3.5 Vision (qwen3.5:4b).`);
+      }
+
+      for (let iter = 1; iter <= maxIterations; iter++) {
+        await this.waitIfPaused(ctrl);
+        if (ctrl.abort.signal.aborted) return;
+
+        ag.state = ag.mode === 'plan' && iter === 1 ? 'planning' : 'working';
+        const assistantMsgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        ag.messages.push({
+          id: assistantMsgId,
+          role: 'assistant',
+          content: '',
+          createdAt: Date.now(),
+        });
+        this.persistAndEmit(ag);
+
+        let lastEmit = 0;
+        const fullText = await this.providerRouter.chat(
+          ag.provider,
+          ag.model,
+          history,
+          (delta) => {
+            const msgObj = ag.messages.find((x) => x.id === assistantMsgId);
+            if (!msgObj) return;
+            msgObj.content += delta;
+            const now = Date.now();
+            if (now - lastEmit > 60) {
+              lastEmit = now;
+              this.emit(ag);
+            }
+          },
+          ctrl.abort.signal
+        );
+
+        const msgObj = ag.messages.find((x) => x.id === assistantMsgId);
+        if (msgObj) {
+          // Separate <think> blocks for reasoning models (DeepSeek-R1)
+          const thinkMatch = fullText.match(/<think>([\s\S]*?)<\/think>/i);
+          if (thinkMatch) {
+            msgObj.thinking = thinkMatch[1].trim();
+            msgObj.content = fullText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+          } else {
+            msgObj.content = fullText.trim();
+          }
+        }
+        this.persistAndEmit(ag);
+
+        // Extract <steps> checklist if present
+        const parsedSteps = this.extractSteps(fullText);
+        if (parsedSteps.length > 0) {
+          ag.steps = parsedSteps;
+          this.persistAndEmit(ag);
+        }
+
+        // Extract <plan> artifact if present
+        const planMatch = fullText.match(/<plan>([\s\S]*?)<\/plan>/i);
+        if (planMatch) {
+          const planArt: ArtifactRecord = {
+            id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            agentId: ag.id,
+            workspaceRoot: ag.workspaceRoot,
+            type: 'plan',
+            title: `Implementation Plan: ${ag.task || ag.name}`,
+            summary: `Generated by ${ag.name} (${ag.model})`,
+            content: planMatch[1].trim(),
+            status: 'ready',
+            createdAt: Date.now(),
+          };
+          this.sqlite.upsertArtifact(planArt);
+          this.onArtifactCreated?.(planArt);
+          this.log(ag, 'info', `Created implementation plan artifact.`);
+        }
+
+        // If chat or plan mode, stop after single turn
+        if (ag.mode === 'chat' || ag.mode === 'plan') {
+          ag.state = 'completed';
+          this.persistAndEmit(ag);
+          return;
+        }
+
+        // Extract <tool_call> blocks
+        const calls = this.extractToolCalls(fullText);
+        if (calls.length === 0) {
+          // Final response with no more tool calls
+          ag.steps = ag.steps.map((s) => (s.status === 'in_progress' || s.status === 'pending' ? { ...s, status: 'done' } : s));
+          ag.state = 'completed';
+          this.persistAndEmit(ag);
+          this.log(ag, 'success', `Completed task.`);
+          return;
+        }
+
+        history.push({ role: 'assistant', content: fullText });
+        const toolResultsSummary: string[] = [];
+
+        for (const call of calls) {
+          await this.waitIfPaused(ctrl);
+          if (ctrl.abort.signal.aborted) return;
+
+          const record: ToolCallRecord = {
+            id: `tc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            tool: call.tool,
+            args: call.args,
+            status: 'pending',
+            startedAt: Date.now(),
+          };
+          ag.toolHistory.push(record);
+          if (msgObj) {
+            msgObj.toolCalls = [...(msgObj.toolCalls || []), record];
+          }
+
+          // Check approval policy
+          const needsApproval =
+            (call.tool === 'delete_file' && settings.agentRequireApprovalForDelete) ||
+            (call.tool === 'execute_terminal' && settings.agentRequireApprovalForTerminal) ||
+            ((call.tool === 'write_file' || call.tool === 'edit_file') && settings.agentRequireApprovalForWrite);
+
+          if (needsApproval) {
+            ag.state = 'waiting_approval';
+            const approval: PendingApproval = {
+              id: `apr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              agentId: ag.id,
+              tool: call.tool,
+              summary: this.summarizeToolCall(call.tool, call.args),
+              detail: JSON.stringify(call.args, null, 2).slice(0, 2000),
+              args: call.args,
+              createdAt: Date.now(),
+            };
+            ag.pendingApproval = approval;
+            this.persistAndEmit(ag);
+            this.log(ag, 'warn', `Waiting approval for ${call.tool}: ${approval.summary}`);
+
+            const approved = await new Promise<boolean>((resolve) => {
+              this.approvalWaiters.set(approval.id, resolve);
+            });
+            ag.pendingApproval = null;
+            if (!approved || ctrl.abort.signal.aborted) {
+              record.status = 'rejected';
+              record.error = 'Rejected by user';
+              record.finishedAt = Date.now();
+              toolResultsSummary.push(`Tool ${call.tool} was REJECTED by user.`);
+              this.persistAndEmit(ag);
+              continue;
+            }
+          }
+
+          record.status = 'running';
+          ag.state = 'running_tools';
+          this.persistAndEmit(ag);
+          this.log(ag, 'tool', `Running ${call.tool}: ${this.summarizeToolCall(call.tool, call.args)}`);
+
+          const result = await this.toolExecutor.execute(call.tool, call.args, {
+            agentId: ag.id,
+            agentName: ag.name,
+            workspaceRoot: ag.workspaceRoot,
+            onDiffCreated: (diff: FileDiffRecord) => {
+              ag.diffs.push(diff);
+              this.persistAndEmit(ag);
+            },
+            onArtifactCreated: (art: ArtifactRecord) => {
+              this.onArtifactCreated?.(art);
+            },
+            onOpenBrowser: (url: string, aid: string) => {
+              this.onOpenBrowser?.(url, aid);
+            },
+            requestBrowserScreenshot: async (url, label, aid) => {
+              const reqId = `shot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+              return new Promise<ArtifactRecord | null>((resolve) => {
+                const timer = setTimeout(() => {
+                  this.screenshotWaiters.delete(reqId);
+                  resolve(null);
+                }, 12000);
+                this.screenshotWaiters.set(reqId, (art) => {
+                  clearTimeout(timer);
+                  resolve(art);
+                });
+                this.onRequestScreenshot?.({ requestId: reqId, url, label, agentId: aid });
+              });
+            },
+          });
+
+          record.status = result.ok ? 'completed' : 'failed';
+          record.output = result.output;
+          record.finishedAt = Date.now();
+          toolResultsSummary.push(`Tool: ${call.tool} (${result.ok ? 'OK' : 'ERROR'})\n${result.output.slice(0, 6000)}`);
+          this.persistAndEmit(ag);
+        }
+
+        const toolMsgText = toolResultsSummary.join('\n\n---\n\n');
+        ag.messages.push({
+          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          role: 'tool',
+          content: toolMsgText,
+          createdAt: Date.now(),
+        });
+        history.push({ role: 'user', content: `[TOOL RESULTS]\n${toolMsgText}\n\nContinue solving the task using more <tool_call> blocks if needed, or provide your final summary.` });
+        ag.state = 'reviewing';
+        this.persistAndEmit(ag);
+      }
+
+      // Hit max iterations
+      ag.state = 'completed';
+      this.log(ag, 'warn', `Reached max iterations (${maxIterations}).`);
+      this.persistAndEmit(ag);
+    } catch (err) {
+      if (ctrl.abort.signal.aborted) {
+        ag.state = 'idle';
+      } else {
+        ag.state = 'failed';
+        ag.error = (err as Error).message;
+        this.log(ag, 'error', (err as Error).message);
+      }
+      this.persistAndEmit(ag);
+    } finally {
+      this.controls.delete(ag.id);
+      this.toolExecutor.releaseLocksForAgent(ag.id);
+    }
+  }
+
+  private async waitIfPaused(ctrl: RuntimeControl): Promise<void> {
+    if (!ctrl.paused) return;
+    await new Promise<void>((resolve) => ctrl.resumeResolvers.push(resolve));
+  }
+
+  private buildSystemPrompt(ag: AgentRecord): string {
+    const settings = this.sqlite.getSettings();
+    const activeSkills = (settings.skills || [])
+      .filter((s) => s.enabled)
+      .map((s) => `- ${s.name}: ${s.prompt}`)
+      .join('\n');
+
+    const rulesBlock = settings.customRules?.trim()
+      ? `\nUser Rules:\n${settings.customRules.trim()}\n`
+      : '';
+
+    const toolInstructions =
+      ag.mode === 'agent'
+        ? `
+You have REAL access to the user's workspace filesystem, terminal, tests, and integrated browser via XML tool calls.
+Whenever you need to inspect, create, edit, delete files, run commands, or preview in the browser, output one or more blocks using this EXACT format:
+
+<tool_call>
+{"tool":"read_file","args":{"path":"index.html"}}
+</tool_call>
+
+Available tools:
+- inspect_project: {"args":{}}
+- list_directory: {"args":{"path":"."}}
+- read_file: {"args":{"path":"relative/path"}}
+- write_file: {"args":{"path":"relative/path","content":"full file content"}}
+- edit_file: {"args":{"path":"relative/path","target":"exact existing text","replacement":"new text"}}
+- delete_file: {"args":{"path":"relative/path"}}
+- search_files: {"args":{"query":"searchTerm"}}
+- execute_terminal: {"args":{"command":"powershell command"}}
+- run_tests: {"args":{"command":"optional test/build command"}}
+- open_browser: {"args":{"url":"http://127.0.0.1:3099"}}
+- capture_screenshot: {"args":{"url":"http://127.0.0.1:3099","label":"Preview"}}
+
+For complex tasks, optionally start with:
+<plan>Concise markdown implementation plan</plan>
+<steps>[{"title":"Inspect project","status":"in_progress"},{"title":"Create files","status":"pending"}]</steps>
+
+CRITICAL: Do NOT just paste code in chat when asked to create or edit files — actually call write_file / edit_file! Output plain JSON inside <tool_call>...</tool_call> (escape newlines as \\n inside JSON strings). When done, summarize what you changed without any <tool_call> tags.`
+        : ag.mode === 'plan'
+        ? `You are in PLAN mode. Analyze the request and output a structured implementation plan wrapped in <plan>...</plan> and checklist in <steps>[...]</steps>. Do NOT emit <tool_call> tags.`
+        : `You are in CHAT mode inside MinhPhe studio (Antigravity IDE). Answer concisely and helpfully. Do NOT emit <tool_call> tags.`;
+
+    return `You are "${ag.name}", an AI software engineering agent inside MinhPhe studio (Antigravity IDE).
+Active workspace root: ${ag.workspaceRoot || '(none opened yet)'}
+Active skills:
+${activeSkills || '- Standard software engineering best practices.'}
+${rulesBlock}
+${toolInstructions}`;
+  }
+
+  private extractToolCalls(text: string): Array<{ tool: ToolName; args: Record<string, unknown> }> {
+    const out: Array<{ tool: ToolName; args: Record<string, unknown> }> = [];
+    const regex = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = regex.exec(text)) !== null) {
+      const raw = m[1].trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+      try {
+        const parsed = JSON.parse(raw) as { tool?: string; args?: Record<string, unknown> };
+        if (parsed.tool && VALID_TOOLS.has(parsed.tool as ToolName)) {
+          out.push({ tool: parsed.tool as ToolName, args: parsed.args || {} });
+        }
+      } catch {
+        // Ignore malformed tool JSON
+      }
+    }
+    return out;
+  }
+
+  private extractSteps(text: string): AgentStep[] {
+    const m = text.match(/<steps>\s*([\s\S]*?)\s*<\/steps>/i);
+    if (!m) return [];
+    try {
+      const arr = JSON.parse(m[1].trim()) as Array<{ title?: string; status?: string }>;
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter((s) => s.title)
+        .map((s, idx) => ({
+          id: `st-${idx}-${Date.now()}`,
+          title: String(s.title),
+          status:
+            s.status === 'done' || s.status === 'in_progress' || s.status === 'failed'
+              ? s.status
+              : 'pending',
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  private summarizeToolCall(tool: ToolName, args: Record<string, unknown>): string {
+    switch (tool) {
+      case 'read_file':
+      case 'write_file':
+      case 'edit_file':
+      case 'delete_file':
+      case 'list_directory':
+        return String(args.path || '.');
+      case 'search_files':
+        return `"${String(args.query || '')}"`;
+      case 'execute_terminal':
+      case 'run_tests':
+        return String(args.command || 'default');
+      case 'open_browser':
+      case 'capture_screenshot':
+        return String(args.url || 'http://127.0.0.1:3099');
+      default:
+        return tool;
+    }
+  }
+
+  private log(ag: AgentRecord, level: AgentLogEntry['level'], message: string): void {
+    const entry: AgentLogEntry = {
+      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      agentId: ag.id,
+      agentName: ag.name,
+      level,
+      message,
+      timestamp: Date.now(),
+    };
+    this.sqlite.appendLog(entry);
+    this.onLogCb?.(entry);
+  }
+
+  private emit(ag: AgentRecord): void {
+    ag.updatedAt = Date.now();
+    this.onAgentUpdated?.({ ...ag });
+  }
+
+  private persistAndEmit(ag: AgentRecord): void {
+    ag.updatedAt = Date.now();
+    this.sqlite.upsertAgent(ag);
+    this.onAgentUpdated?.({ ...ag });
+  }
+}

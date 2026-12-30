@@ -8,6 +8,14 @@ Runtime/
 *.bin
 *.zip
 
+# Antigravity IDE (Electron) build outputs & dependencies
+Antigravity_IDE/node_modules/
+Antigravity_IDE/dist/
+Antigravity_IDE/dist-electron/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # Local isolated home, Ollama private keys (id_ed25519), logs, temp, and personal chat history
 System/
 
