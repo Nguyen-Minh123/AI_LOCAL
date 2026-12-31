@@ -4,6 +4,10 @@ import {
   ChevronDown,
   ChevronRight,
   Lock,
+  ShieldCheck,
+  ShieldAlert,
+  Info,
+  Zap,
   ArrowUp,
   Square,
   Copy,
@@ -62,11 +66,11 @@ const POLICY_LABELS: Record<ExecutionPolicy, { vi: string; en: string; descVi: s
     descVi: 'Tự chạy lệnh an toàn, chỉ hỏi với thao tác nguy hiểm',
     descEn: 'Auto-run safe steps, pause on destructive actions',
   },
-  'always-proceed': {
-    vi: 'Always Proceed',
-    en: 'Always Proceed',
-    descVi: 'Tự động thực thi mọi công cụ không hỏi',
-    descEn: 'Run all tools without asking for confirmation',
+  turbo: {
+    vi: 'Turbo',
+    en: 'Turbo',
+    descVi: 'Chạy mọi lệnh không có hạn chế.',
+    descEn: 'Run all commands without restrictions.',
   },
   'plan-only': {
     vi: 'Plan Only',
@@ -75,6 +79,42 @@ const POLICY_LABELS: Record<ExecutionPolicy, { vi: string; en: string; descVi: s
     descEn: 'Draft Implementation Plan without editing files',
   },
 };
+
+const VALID_CLIENT_TOOLS = new Set([
+  'read_file',
+  'write_file',
+  'edit_file',
+  'delete_file',
+  'list_directory',
+  'search_files',
+  'execute_terminal',
+  'run_tests',
+  'inspect_project',
+  'open_browser',
+  'capture_screenshot',
+  'spawn_subagent',
+]);
+
+function sanitizeDisplayText(raw: string): string {
+  let text = raw || '';
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  text = text.replace(/<plan>[\s\S]*?<\/plan>/gi, '');
+  text = text.replace(/<steps>[\s\S]*?<\/steps>/gi, '');
+  text = text.replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '');
+  text = text.replace(/```(?:json)?\s*\{\s*"tool"\s*:\s*"[a-z_]+"[\s\S]*?\}\s*```/gi, '');
+  text = text.replace(/\{\s*"tool"\s*:\s*"([a-z_]+)"(?:\s*,\s*"args"\s*:\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})?\s*\}/gi, (full, tName) =>
+    VALID_CLIENT_TOOLS.has(tName) ? '' : full
+  );
+  text = text.replace(/<\/?(?:think|plan|steps|tool_call)>/gi, '');
+  return text.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function normalizePolicy(p?: string): ExecutionPolicy {
+  if (p === 'always-proceed' || p === 'turbo') return 'turbo';
+  if (p === 'auto') return 'auto';
+  if (p === 'plan-only') return 'plan-only';
+  return 'request-review';
+}
 
 function flattenFiles(nodes: FileNode[], out: FileNode[] = []): FileNode[] {
   for (const n of nodes) {
@@ -218,7 +258,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [provider, setProvider] = useState<ProviderId>(conversation?.provider || defaultProvider);
   const [model, setModel] = useState<string>(conversation?.model || defaultModel);
-  const [policy, setPolicy] = useState<ExecutionPolicy>(conversation?.executionPolicy || defaultPolicy);
+  const [policy, setPolicy] = useState<ExecutionPolicy>(normalizePolicy(conversation?.executionPolicy || defaultPolicy));
 
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -235,7 +275,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     if (conversation) {
       setProvider(conversation.provider);
       setModel(conversation.model);
-      setPolicy(conversation.executionPolicy || defaultPolicy);
+      setPolicy(normalizePolicy(conversation.executionPolicy || defaultPolicy));
     }
   }, [conversation?.id, defaultPolicy]);
 
@@ -410,7 +450,16 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const modelGroups = Array.from(new Set(models.map((m) => m.provider)));
   const activeModelObj = models.find((m) => m.id === model && m.provider === provider);
   const convMessages = conversation?.messages.filter((m) => m.role !== 'tool') || [];
-  const convArtifacts = artifacts.filter((a) => !conversation || !a.agentId || a.agentId === conversation.id);
+  // Deduplicate plan artifacts visually (show only the newest plan per conversation)
+  const rawConvArtifacts = artifacts.filter((a) => !conversation || !a.agentId || a.agentId === conversation.id);
+  const seenPlan = new Set<string>();
+  const convArtifacts = rawConvArtifacts.filter((a) => {
+    if (a.type !== 'plan') return true;
+    const key = a.agentId || 'global';
+    if (seenPlan.has(key)) return false;
+    seenPlan.add(key);
+    return true;
+  });
 
   return (
     <div
@@ -522,15 +571,40 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 }
 
                 // Assistant turn
-                const hasWork = Boolean(m.thinking || (m.toolCalls && m.toolCalls.length > 0));
+                const cleanText = sanitizeDisplayText(m.content);
+                const hasWork = Boolean(
+                  m.thinking ||
+                    (m.toolCalls && m.toolCalls.length > 0) ||
+                    (m.routedModels && m.routedModels.length > 1)
+                );
                 const isExp = expandedWorked.has(m.id);
                 const durationLabel =
                   conversation?.turnDurationMs && idx === convMessages.length - 1
                     ? `${Math.max(1, Math.round(conversation.turnDurationMs / 1000))}s`
-                    : `${(m.toolCalls?.length || 1)} step(s)`;
+                    : `${m.toolCalls?.length || m.routedModels?.length || 1} step(s)`;
 
                 return (
                   <div key={m.id} className="space-y-2.5">
+                    {/* Auto Multi-Model Collaboration Pill */}
+                    {m.routedModels && m.routedModels.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="px-2 py-0.5 rounded-full bg-ide-accent/15 border border-ide-accent/35 text-ide-accent font-medium flex items-center gap-1">
+                          <Zap className="w-3 h-3" />
+                          Auto
+                        </span>
+                        {m.routedModels.map((rm, rIdx) => (
+                          <span
+                            key={`${rm.model}-${rIdx}`}
+                            className="px-2 py-0.5 rounded-full bg-ide-panel border border-ide-border text-ide-muted flex items-center gap-1"
+                            title={rm.role}
+                          >
+                            <span className="text-ide-text/90 font-medium">{rm.model}</span>
+                            <span className="opacity-65">· {rm.role}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Collapsible Worked for Xs › accordion */}
                     {hasWork && (
                       <div>
@@ -546,6 +620,25 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                             {m.thinking && (
                               <div className="text-[12px] text-ide-muted font-mono whitespace-pre-wrap bg-ide-panel/60 rounded-lg p-2.5">
                                 {m.thinking}
+                              </div>
+                            )}
+                            {m.routedModels && m.routedModels.length > 1 && conversation?.subagents && conversation.subagents.length > 0 && (
+                              <div className="space-y-1.5">
+                                {conversation.subagents.map((sub) => (
+                                  <div key={sub.id} className="rounded-lg border border-ide-border bg-ide-panel/70 p-2 text-[11.5px]">
+                                    <div className="flex items-center justify-between gap-2 font-mono">
+                                      <span className="text-ide-accent font-medium">{sub.role}</span>
+                                      <span className="text-[10px] text-ide-muted">
+                                        {sub.model} {sub.durationMs ? `• ${(sub.durationMs / 1000).toFixed(1)}s` : ''} · {sub.status}
+                                      </span>
+                                    </div>
+                                    {sub.output && (
+                                      <pre className="mt-1 text-[10.5px] text-ide-muted whitespace-pre-wrap max-h-28 overflow-y-auto">
+                                        {sub.output.slice(0, 600)}
+                                      </pre>
+                                    )}
+                                  </div>
+                                ))}
                               </div>
                             )}
                             {m.toolCalls?.map((tc) => (
@@ -576,17 +669,17 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                     )}
 
                     {/* Assistant Response */}
-                    {m.content && (
+                    {cleanText && (
                       <div className="text-[13.5px] leading-7 text-ide-text">
-                        {renderFormattedText(m.content, onOpenCodeSnippet)}
+                        {renderFormattedText(cleanText, onOpenCodeSnippet)}
                       </div>
                     )}
 
                     {/* Turn action row */}
-                    {m.content && (
+                    {cleanText && (
                       <div className="flex items-center gap-2 pt-0.5 text-ide-muted">
                         <button
-                          onClick={() => navigator.clipboard?.writeText(m.content)}
+                          onClick={() => navigator.clipboard?.writeText(cleanText)}
                           className="p-1 rounded hover:bg-ide-hover hover:text-ide-text"
                           title="Copy"
                         >
@@ -907,20 +1000,52 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       }}
                       className="h-7 px-2 rounded-lg hover:bg-ide-hover flex items-center gap-1.5 text-[12px] text-ide-text/90"
                     >
+                      {model === 'auto' && <Sparkles className="w-3.5 h-3.5 text-ide-accent shrink-0" />}
                       <span className="truncate max-w-[170px] font-medium">
-                        {activeModelObj?.name || model}
+                        {model === 'auto'
+                          ? 'Auto (Multi-Model)'
+                          : activeModelObj?.name || model}
                       </span>
                       <ChevronDown className="w-3 h-3 text-ide-muted" />
                     </button>
                     {modelMenuOpen && (
-                      <div className="absolute bottom-9 left-0 z-50 w-72 max-h-80 overflow-y-auto bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1">
+                      <div className="absolute bottom-9 left-0 z-50 w-80 max-h-96 overflow-y-auto bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1">
+                        {/* Featured Auto Multi-Model Card */}
+                        <button
+                          onClick={() => {
+                            setProvider('ollama');
+                            setModel('auto');
+                            setModelMenuOpen(false);
+                          }}
+                          className={`mx-1.5 my-1 w-[calc(100%-12px)] px-3 py-2.5 rounded-xl text-left border transition-colors ${
+                            model === 'auto'
+                              ? 'bg-ide-accent/15 border-ide-accent/50'
+                              : 'bg-ide-bg/60 border-ide-border hover:bg-ide-hover'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ide-text">
+                              <Sparkles className="w-3.5 h-3.5 text-ide-accent" />
+                              {language === 'vi' ? 'Auto (Kết hợp đa mô hình)' : 'Auto (Multi-Model)'}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-full bg-ide-accent/20 text-ide-accent text-[9.5px] font-bold tracking-wide">
+                              MULTI-AI
+                            </span>
+                          </div>
+                          <div className="text-[10.5px] text-ide-muted mt-1 leading-snug">
+                            {language === 'vi'
+                              ? 'Tự chọn & chạy song song nhiều model chuyên biệt (Vision, Tài liệu, Kiến trúc, Lập trình) rồi tổng hợp kết quả.'
+                              : 'Auto-routes & runs specialist models in parallel (Vision, Docs, Architect, Coder) and combines results.'}
+                          </div>
+                        </button>
+
                         {modelGroups.map((prov) => (
                           <div key={prov}>
                             <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-ide-muted font-semibold bg-ide-bg/50">
                               {prov === 'ollama' ? 'Local (RTX 5060 Offline)' : prov}
                             </div>
                             {models
-                              .filter((m) => m.provider === prov)
+                              .filter((m) => m.provider === prov && m.id !== 'auto')
                               .map((m) => (
                                 <button
                                   key={`${m.provider}:${m.id}`}
@@ -955,7 +1080,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   </div>
                 </div>
 
-                {/* Right: Execution Policy + Circular White Send/Stop */}
+                {/* Right: Execution Policy (Antigravity Turbo UI!) + Circular White Send/Stop */}
                 <div className="flex items-center gap-2 relative">
                   <div className="relative" onClick={(e) => e.stopPropagation()}>
                     <button
@@ -964,34 +1089,69 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                         setPlusMenuOpen(false);
                         setModelMenuOpen(false);
                       }}
-                      className="h-7 px-2 rounded-lg hover:bg-ide-hover flex items-center gap-1.5 text-[11.5px] text-ide-muted hover:text-ide-text"
+                      className={`h-7 px-2 rounded-lg hover:bg-ide-hover flex items-center gap-1.5 text-[11.5px] ${
+                        policy === 'turbo' ? 'text-amber-400 font-medium' : 'text-ide-muted hover:text-ide-text'
+                      }`}
                     >
-                      <Lock className="w-3 h-3" />
+                      {policy === 'turbo' ? (
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                      ) : policy === 'auto' ? (
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                      ) : policy === 'plan-only' ? (
+                        <FileText className="w-3.5 h-3.5" />
+                      ) : (
+                        <Lock className="w-3 h-3" />
+                      )}
                       <span className="hidden sm:inline">{POLICY_LABELS[policy].en}</span>
                       <ChevronDown className="w-3 h-3" />
                     </button>
                     {policyMenuOpen && (
-                      <div className="absolute bottom-9 right-0 z-50 w-64 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1">
-                        {(Object.keys(POLICY_LABELS) as ExecutionPolicy[]).map((p) => (
-                          <button
-                            key={p}
-                            onClick={() => {
-                              setPolicy(p);
-                              setPolicyMenuOpen(false);
-                            }}
-                            className={`w-full px-3 py-2 text-left hover:bg-ide-hover ${
-                              policy === p ? 'bg-ide-active' : ''
-                            }`}
-                          >
-                            <div className="text-[12px] font-medium text-ide-text flex items-center justify-between">
-                              <span>{POLICY_LABELS[p].en}</span>
-                              {policy === p && <Check className="w-3.5 h-3.5 text-ide-accent" />}
-                            </div>
-                            <div className="text-[10.5px] text-ide-muted mt-0.5">
-                              {language === 'vi' ? POLICY_LABELS[p].descVi : POLICY_LABELS[p].descEn}
-                            </div>
-                          </button>
-                        ))}
+                      <div className="absolute bottom-9 right-0 z-50 w-80 bg-ide-panel border border-ide-border rounded-2xl shadow-2xl p-1.5 space-y-0.5">
+                        {(Object.keys(POLICY_LABELS) as ExecutionPolicy[]).map((p) => {
+                          const isDefault = p === normalizePolicy(defaultPolicy);
+                          const isSelected = policy === p;
+                          return (
+                            <button
+                              key={p}
+                              onClick={() => {
+                                setPolicy(p);
+                                setPolicyMenuOpen(false);
+                              }}
+                              className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center gap-3 transition-colors ${
+                                isSelected ? 'bg-ide-active' : 'hover:bg-ide-hover'
+                              }`}
+                            >
+                              <div className="shrink-0">
+                                {p === 'turbo' ? (
+                                  <ShieldAlert className="w-4 h-4 text-ide-text" />
+                                ) : p === 'auto' ? (
+                                  <ShieldCheck className="w-4 h-4 text-ide-text" />
+                                ) : p === 'plan-only' ? (
+                                  <FileText className="w-4 h-4 text-ide-text" />
+                                ) : (
+                                  <Lock className="w-4 h-4 text-ide-text" />
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[13px] font-medium text-ide-text">
+                                    {POLICY_LABELS[p].en}
+                                  </span>
+                                  {isDefault && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-ide-bg border border-ide-border text-[10px] text-ide-muted flex items-center gap-1">
+                                      From settings
+                                      <Info className="w-2.5 h-2.5" />
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-ide-muted mt-0.5 leading-snug">
+                                  {language === 'vi' ? POLICY_LABELS[p].descVi : POLICY_LABELS[p].descEn}
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-4 h-4 text-ide-text shrink-0" />}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

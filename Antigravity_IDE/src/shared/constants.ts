@@ -27,7 +27,20 @@ export const DESIGN_TOKENS = {
   accent: '#8AB4F8',
 };
 
+export const AUTO_MODEL_INFO: ModelInfo = {
+  id: 'auto',
+  name: 'Auto (Multi-Model)',
+  provider: 'ollama',
+  category: 'Auto Orchestrator',
+  descriptionVi: 'Tự chọn & kết hợp nhiều model chuyên biệt song song để xử lý nhanh hơn',
+  descriptionEn: 'Auto-selects & coordinates multiple specialist models in parallel',
+  supportsVision: true,
+  contextLength: 'Multi',
+  localInstalled: true,
+};
+
 export const LOCAL_MODEL_CATALOG: ModelInfo[] = [
+  AUTO_MODEL_INFO,
   {
     id: 'qwen2.5-coder:7b',
     name: 'Qwen 2.5 Coder 7B',
@@ -209,7 +222,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoSave: false,
   terminalShell: 'powershell',
   defaultProvider: 'ollama',
-  defaultModel: 'qwen2.5-coder:7b',
+  defaultModel: 'auto',
   openaiCompatBaseUrl: 'http://127.0.0.1:8000/v1',
   openaiCompatModel: 'gpt-4o-mini',
   browserHomeUrl: PREVIEW_URL,

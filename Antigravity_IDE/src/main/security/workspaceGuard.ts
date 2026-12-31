@@ -49,17 +49,42 @@ export function isAllowedWorkspaceRoot(dirPath: string): { ok: boolean; error?: 
   return { ok: true };
 }
 
-export function resolveInWorkspace(workspaceRoot: string, userPath: string): string {
-  if (!workspaceRoot) {
+const TURBO_PROTECTED_DIRS = [
+  'c:\\windows',
+  'c:\\program files',
+  'c:\\program files (x86)',
+  'c:\\programdata',
+  `${APP_ROOT}\\Runtime`.toLowerCase(),
+  `${APP_ROOT}\\Kho_Du_Lieu_Models`.toLowerCase(),
+  `${APP_ROOT}\\System`.toLowerCase(),
+];
+
+export function resolveInWorkspace(
+  workspaceRoot: string,
+  userPath: string,
+  allowOutsideWorkspace = false
+): string {
+  if (!workspaceRoot && !allowOutsideWorkspace) {
     throw new Error('No workspace folder is currently open.');
   }
   if (!userPath || typeof userPath !== 'string') {
     throw new Error('Invalid file path.');
   }
-  const normRoot = path.resolve(workspaceRoot);
+  const normRoot = workspaceRoot ? path.resolve(workspaceRoot) : '';
   const resolved = path.isAbsolute(userPath)
     ? path.resolve(userPath)
-    : path.resolve(normRoot, userPath);
+    : path.resolve(normRoot || APP_ROOT, userPath);
+
+  const normRes = normalizeWinPath(resolved).toLowerCase();
+  if (allowOutsideWorkspace) {
+    // Turbo mode permits access outside workspace while still shielding OS & MinhPhe engine folders
+    for (const blocked of TURBO_PROTECTED_DIRS) {
+      if (normRes === blocked || normRes.startsWith(blocked + '\\')) {
+        throw new Error(`Security guard blocked protected system path: ${userPath}`);
+      }
+    }
+    return resolved;
+  }
 
   const rootCmp = normRoot.toLowerCase();
   const resCmp = resolved.toLowerCase();
@@ -68,7 +93,6 @@ export function resolveInWorkspace(workspaceRoot: string, userPath: string): str
   }
   if (isBlockedSystemPath(resolved) && !resCmp.startsWith(`${APP_ROOT}\\Projects`.toLowerCase())) {
     // Only allow modifying non-blocked files if the user explicitly opened a D: workspace
-    const normRes = normalizeWinPath(resolved).toLowerCase();
     for (const blocked of BLOCKED_EXACT_DIRS) {
       if (normRes === blocked || normRes.startsWith(blocked + '\\')) {
         throw new Error(`Security guard blocked protected path: ${userPath}`);

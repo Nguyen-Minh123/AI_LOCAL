@@ -2,7 +2,7 @@ export type ThemeId = 'antigravity-dark' | 'oled-black' | 'light';
 export type LangCode = 'vi' | 'en';
 export type ProviderId = 'ollama' | 'gemini' | 'anthropic' | 'openai' | 'openai-compatible';
 export type AgentMode = 'agent' | 'plan' | 'chat';
-export type ExecutionPolicy = 'request-review' | 'auto' | 'always-proceed' | 'plan-only';
+export type ExecutionPolicy = 'request-review' | 'auto' | 'turbo' | 'plan-only';
 export type InterfaceLayout = 'software-engineering' | 'knowledge-work';
 
 export interface ProjectRecord {
@@ -10,6 +10,7 @@ export interface ProjectRecord {
   name: string;
   rootPath: string;
   executionPolicy?: ExecutionPolicy;
+  expanded?: boolean;
   createdAt: number;
   lastOpenedAt: number;
 }
@@ -41,6 +42,9 @@ export interface SubagentSummary {
   id: string;
   role: string;
   task: string;
+  model?: string;
+  provider?: ProviderId;
+  durationMs?: number;
   status: 'running' | 'completed' | 'failed';
   output: string;
   createdAt: number;
@@ -150,6 +154,7 @@ export interface AgentMessage {
   thinking?: string;
   attachments?: ChatAttachment[];
   toolCalls?: ToolCallRecord[];
+  routedModels?: Array<{ model: string; provider: ProviderId; role: string }>;
   createdAt: number;
 }
 

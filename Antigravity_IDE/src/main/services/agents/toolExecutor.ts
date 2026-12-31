@@ -20,6 +20,7 @@ export interface ToolExecutionContext {
   onOpenBrowser: (url: string, agentId: string) => void;
   requestBrowserScreenshot: (url: string | undefined, label: string, agentId: string) => Promise<ArtifactRecord | null>;
   spawnSubagent?: (role: string, task: string) => Promise<string>;
+  isTurbo?: boolean;
 }
 
 export class ToolExecutor {
@@ -92,7 +93,7 @@ export class ToolExecutor {
       switch (tool) {
         case 'list_directory': {
           const rel = String(args.path || '.');
-          const resolved = resolveInWorkspace(ws, rel);
+          const resolved = resolveInWorkspace(ws, rel, Boolean(ctx.isTurbo));
           if (!fs.existsSync(resolved)) return { ok: false, output: `Directory not found: ${rel}` };
           const entries = fs.readdirSync(resolved, { withFileTypes: true }).slice(0, 200);
           const lines = entries
@@ -122,8 +123,8 @@ export class ToolExecutor {
 
         case 'read_file': {
           const target = String(args.path || '');
-          const resolved = resolveInWorkspace(ws, target);
-          const res = await this.fsService.readFile(resolved);
+          const resolved = resolveInWorkspace(ws, target, Boolean(ctx.isTurbo));
+          const res = await this.fsService.readFile(resolved, Boolean(ctx.isTurbo));
           if (!res.ok) return { ok: false, output: res.error || 'Read failed' };
           if (res.kind === 'image') {
             return { ok: true, output: `[Image file: ${res.name}, ${res.size} bytes. Use Vision model or OCR to inspect.]` };
@@ -134,14 +135,14 @@ export class ToolExecutor {
         case 'write_file': {
           const target = String(args.path || '');
           const content = String(args.content ?? '');
-          const resolved = resolveInWorkspace(ws, target);
+          const resolved = resolveInWorkspace(ws, target, Boolean(ctx.isTurbo));
           const lock = this.acquireLock(resolved, ctx.agentId, ctx.agentName);
           if (!lock.ok) {
             return { ok: false, output: `File is locked by another agent (${lock.holder}): ${target}` };
           }
           try {
             const existed = fs.existsSync(resolved);
-            const res = this.fsService.writeFile(resolved, content);
+            const res = this.fsService.writeFile(resolved, content, Boolean(ctx.isTurbo));
             if (!res.ok) return { ok: false, output: res.error || 'Write failed' };
             const rel = path.relative(ws, resolved).replace(/\\/g, '/');
             const diff: FileDiffRecord = {
@@ -180,7 +181,7 @@ export class ToolExecutor {
           const target = String(args.path || '');
           const oldStr = String(args.target ?? args.old_text ?? '');
           const newStr = String(args.replacement ?? args.new_text ?? '');
-          const resolved = resolveInWorkspace(ws, target);
+          const resolved = resolveInWorkspace(ws, target, Boolean(ctx.isTurbo));
           if (!fs.existsSync(resolved)) return { ok: false, output: `File not found: ${target}` };
           const lock = this.acquireLock(resolved, ctx.agentId, ctx.agentName);
           if (!lock.ok) return { ok: false, output: `File locked by ${lock.holder}: ${target}` };
@@ -226,9 +227,9 @@ export class ToolExecutor {
 
         case 'delete_file': {
           const target = String(args.path || '');
-          const resolved = resolveInWorkspace(ws, target);
+          const resolved = resolveInWorkspace(ws, target, Boolean(ctx.isTurbo));
           const rel = path.relative(ws, resolved).replace(/\\/g, '/');
-          const res = this.fsService.delete(resolved);
+          const res = this.fsService.delete(resolved, Boolean(ctx.isTurbo));
           if (!res.ok) return { ok: false, output: res.error || 'Delete failed' };
           ctx.onDiffCreated({
             id: `diff-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -262,7 +263,8 @@ export class ToolExecutor {
 
         case 'execute_terminal': {
           const cmd = String(args.command || '');
-          const res = await this.terminalService.executeCommandOnce(cmd, ws, 30000);
+          const timeoutMs = ctx.isTurbo ? 120000 : 30000;
+          const res = await this.terminalService.executeCommandOnce(cmd, ws, timeoutMs);
           const combined = [
             `Exit code: ${res.code}`,
             res.stdout ? `STDOUT:\n${res.stdout.slice(0, 6000)}` : '',

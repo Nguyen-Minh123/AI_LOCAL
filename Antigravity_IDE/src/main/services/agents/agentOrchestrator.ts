@@ -19,6 +19,7 @@ import { SqliteService } from '../db/sqliteService';
 import { ProviderRouter, UnifiedChatMessage } from '../ai/providerRouter';
 import { FsService } from '../filesystem/fsService';
 import { ToolExecutor } from './toolExecutor';
+import { MultiModelCoordinator } from './multiModelCoordinator';
 
 const VALID_TOOLS = new Set<ToolName>([
   'read_file',
@@ -46,6 +47,7 @@ export class AgentOrchestrator {
   private providerRouter: ProviderRouter;
   private fsService: FsService;
   private toolExecutor: ToolExecutor;
+  private coordinator: MultiModelCoordinator | null = null;
 
   private agents = new Map<string, AgentRecord>();
   private controls = new Map<string, RuntimeControl>();
@@ -70,10 +72,17 @@ export class AgentOrchestrator {
     this.fsService = fsService;
     this.toolExecutor = toolExecutor;
 
-    // Load persisted agents from SQLite
+    // Load persisted agents from SQLite (normalize legacy 'always-proceed' -> 'turbo')
     for (const ag of this.sqlite.listAgents()) {
+      if ((ag.executionPolicy as string) === 'always-proceed') {
+        ag.executionPolicy = 'turbo';
+      }
       this.agents.set(ag.id, ag);
     }
+  }
+
+  public setCoordinator(coordinator: MultiModelCoordinator): void {
+    this.coordinator = coordinator;
   }
 
   public setListeners(cbs: {
@@ -348,6 +357,42 @@ export class AgentOrchestrator {
     const turnDiffsBefore = ag.diffs.length;
 
     try {
+      let activeProvider: ProviderId = ag.provider;
+      let activeModel: string = ag.model;
+      let routedModels: Array<{ model: string; provider: ProviderId; role: string }> = [];
+      let specialistBriefing = '';
+
+      const lastUserMsg = [...ag.messages].reverse().find((m) => m.role === 'user');
+
+      // AUTO MULTI-MODEL ORCHESTRATION: automatically route & run specialist models in parallel!
+      if (ag.model === 'auto' && this.coordinator && lastUserMsg) {
+        ag.state = 'planning';
+        this.persistAndEmit(ag);
+        const coordResult = await this.coordinator.runCoordinator({
+          prompt: lastUserMsg.content,
+          attachments: lastUserMsg.attachments || attachments,
+          workspaceRoot: ag.workspaceRoot,
+          signal: ctrl.abort.signal,
+          onSubagentUpdate: (sub) => {
+            const list = ag.subagents ? [...ag.subagents] : [];
+            const idx = list.findIndex((s) => s.id === sub.id);
+            if (idx === -1) list.push(sub);
+            else list[idx] = sub;
+            ag.subagents = list;
+            this.persistAndEmit(ag);
+          },
+          onStepsUpdate: (steps) => {
+            ag.steps = steps;
+            this.persistAndEmit(ag);
+          },
+          onLog: (msg) => this.log(ag, 'info', msg),
+        });
+        activeProvider = coordResult.lead.provider;
+        activeModel = coordResult.lead.model;
+        routedModels = coordResult.routedModels;
+        specialistBriefing = coordResult.specialistBriefing;
+      }
+
       const systemPrompt = this.buildSystemPrompt(ag);
       const history: UnifiedChatMessage[] = [{ role: 'system', content: systemPrompt }];
 
@@ -374,10 +419,17 @@ export class AgentOrchestrator {
         }
       }
 
-      // Auto-warn if image attached on non-vision local model
+      if (specialistBriefing) {
+        history.push({
+          role: 'user',
+          content: `[MULTI-MODEL SPECIALIST REPORTS — ALREADY EXECUTED IN PARALLEL]\n${specialistBriefing}\n\nSynthesize these specialist findings accurately (and call write_file / edit_file / execute_terminal / open_browser if the user asked to build or modify files). Do NOT repeat raw XML/JSON tool tags as prose.`,
+        });
+      }
+
+      // Auto-warn if image attached on non-vision local model (skip for auto mode since Auto picks vision)
       const hasImages = attachments?.some((a) => a.kind === 'image');
-      if (hasImages && ag.provider === 'ollama' && !ag.model.includes('3.5') && !ag.model.includes('vision') && !ag.model.includes('gemma4')) {
-        this.log(ag, 'warn', `Model "${ag.model}" may not support vision. Consider switching to Qwen 3.5 Vision (qwen3.5:4b).`);
+      if (hasImages && activeProvider === 'ollama' && !activeModel.includes('3.5') && !activeModel.includes('vision') && !activeModel.includes('gemma4')) {
+        this.log(ag, 'warn', `Model "${activeModel}" may not support vision. Consider switching to Auto or Qwen 3.5 Vision (qwen3.5:4b).`);
       }
 
       for (let iter = 1; iter <= maxIterations; iter++) {
@@ -390,19 +442,22 @@ export class AgentOrchestrator {
           id: assistantMsgId,
           role: 'assistant',
           content: '',
+          ...(iter === 1 && routedModels.length > 0 ? { routedModels } : {}),
           createdAt: Date.now(),
         });
         this.persistAndEmit(ag);
 
         let lastEmit = 0;
+        let rawStream = '';
         const fullText = await this.providerRouter.chat(
-          ag.provider,
-          ag.model,
+          activeProvider,
+          activeModel,
           history,
           (delta) => {
+            rawStream += delta;
             const msgObj = ag.messages.find((x) => x.id === assistantMsgId);
             if (!msgObj) return;
-            msgObj.content += delta;
+            msgObj.content = this.cleanAssistantDisplayContent(rawStream, true);
             const now = Date.now();
             if (now - lastEmit > 60) {
               lastEmit = now;
@@ -418,10 +473,8 @@ export class AgentOrchestrator {
           const thinkMatch = fullText.match(/<think>([\s\S]*?)<\/think>/i);
           if (thinkMatch) {
             msgObj.thinking = thinkMatch[1].trim();
-            msgObj.content = fullText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-          } else {
-            msgObj.content = fullText.trim();
           }
+          msgObj.content = this.cleanAssistantDisplayContent(fullText, false);
         }
         this.persistAndEmit(ag);
 
@@ -432,23 +485,26 @@ export class AgentOrchestrator {
           this.persistAndEmit(ag);
         }
 
-        // Extract <plan> artifact if present
+        // Extract <plan> artifact if present (deduplicate: update existing plan artifact for this conversation)
         const planMatch = fullText.match(/<plan>([\s\S]*?)<\/plan>/i);
         if (planMatch) {
+          const existingPlan = this.sqlite
+            .listArtifacts(ag.workspaceRoot)
+            .find((a) => a.agentId === ag.id && a.type === 'plan');
           const planArt: ArtifactRecord = {
-            id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: existingPlan?.id || `art-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             agentId: ag.id,
             workspaceRoot: ag.workspaceRoot,
             type: 'plan',
-            title: `Implementation Plan: ${ag.task || ag.name}`,
-            summary: `Generated by ${ag.name} (${ag.model})`,
+            title: `Implementation Plan: ${ag.name}`,
+            summary: `Generated by ${ag.name} (${activeModel})`,
             content: planMatch[1].trim(),
             status: 'ready',
             createdAt: Date.now(),
           };
           this.sqlite.upsertArtifact(planArt);
           this.onArtifactCreated?.(planArt);
-          this.log(ag, 'info', `Created implementation plan artifact.`);
+          this.log(ag, 'info', `${existingPlan ? 'Updated' : 'Created'} implementation plan artifact.`);
         }
 
         // If chat or plan mode, stop after single turn
@@ -458,7 +514,7 @@ export class AgentOrchestrator {
           return;
         }
 
-        // Extract <tool_call> blocks
+        // Extract XML <tool_call>, fenced tool JSON, AND bare {"tool":...} JSON calls!
         const calls = this.extractToolCalls(fullText);
         if (calls.length === 0) {
           // Final response with no more tool calls
@@ -505,8 +561,10 @@ export class AgentOrchestrator {
             msgObj.toolCalls = [...(msgObj.toolCalls || []), record];
           }
 
-          // Check per-conversation execution policy
-          const policy: ExecutionPolicy = ag.executionPolicy || settings.executionPolicy || 'request-review';
+          // Check per-conversation execution policy (normalize legacy 'always-proceed' -> 'turbo')
+          const rawPolicy = (ag.executionPolicy || settings.executionPolicy || 'request-review') as string;
+          const policy: ExecutionPolicy = rawPolicy === 'always-proceed' ? 'turbo' : (rawPolicy as ExecutionPolicy);
+          const isTurbo = policy === 'turbo';
           const cmdStr = String(call.args.command || '');
           const isAllowlisted =
             call.tool === 'execute_terminal' &&
@@ -516,7 +574,7 @@ export class AgentOrchestrator {
             (settings.commandDenylist || []).some((p) => cmdStr.toLowerCase().includes(p.toLowerCase()));
 
           let needsApproval = false;
-          if (policy === 'always-proceed') {
+          if (isTurbo) {
             needsApproval = false;
           } else if (policy === 'auto') {
             needsApproval = call.tool === 'delete_file' || isDenylisted;
@@ -565,6 +623,7 @@ export class AgentOrchestrator {
             agentId: ag.id,
             agentName: ag.name,
             workspaceRoot: ag.workspaceRoot,
+            isTurbo,
             onDiffCreated: (diff: FileDiffRecord) => {
               ag.diffs.push(diff);
               this.persistAndEmit(ag);
@@ -745,21 +804,96 @@ ${rulesBlock}
 ${toolInstructions}`;
   }
 
-  private extractToolCalls(text: string): Array<{ tool: ToolName; args: Record<string, unknown> }> {
+  public cleanAssistantDisplayContent(rawText: string, streaming = false): string {
+    let text = rawText;
+    // Strip closed XML metadata / tool tags
+    text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+    text = text.replace(/<plan>[\s\S]*?<\/plan>/gi, '');
+    text = text.replace(/<steps>[\s\S]*?<\/steps>/gi, '');
+    text = text.replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '');
+    // While streaming, hide incomplete trailing tags
+    if (streaming) {
+      text = text.replace(/<(?:think|plan|steps|tool_call)[\s\S]*$/i, '');
+    }
+    // Strip fenced JSON tool-call blocks
+    text = text.replace(/```(?:json)?\s*\{\s*"tool"\s*:\s*"[a-z_]+"[\s\S]*?\}\s*```/gi, '');
+    // Strip bare JSON tool-call objects emitted without XML tags
+    text = text.replace(/\{\s*"tool"\s*:\s*"([a-z_]+)"(?:\s*,\s*"args"\s*:\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})?\s*\}/gi, (full, toolName) => {
+      return VALID_TOOLS.has(toolName as ToolName) ? '' : full;
+    });
+    // Clean up stray closing tags left over by small local models
+    text = text.replace(/<\/?(?:think|plan|steps|tool_call)>/gi, '');
+    text = text.replace(/\n{3,}/g, '\n\n');
+    return text.trim();
+  }
+
+  public extractToolCalls(text: string): Array<{ tool: ToolName; args: Record<string, unknown> }> {
     const out: Array<{ tool: ToolName; args: Record<string, unknown> }> = [];
+    const seen = new Set<string>();
+    const pushCall = (tool: unknown, args: unknown) => {
+      if (typeof tool !== 'string' || !VALID_TOOLS.has(tool as ToolName)) return;
+      const safeArgs = args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
+      const key = `${tool}::${JSON.stringify(safeArgs)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ tool: tool as ToolName, args: safeArgs });
+    };
+
+    // 1. Standard XML <tool_call>...</tool_call>
     const regex = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
     let m: RegExpExecArray | null;
     while ((m = regex.exec(text)) !== null) {
       const raw = m[1].trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
       try {
         const parsed = JSON.parse(raw) as { tool?: string; args?: Record<string, unknown> };
-        if (parsed.tool && VALID_TOOLS.has(parsed.tool as ToolName)) {
-          out.push({ tool: parsed.tool as ToolName, args: parsed.args || {} });
-        }
+        pushCall(parsed.tool, parsed.args);
       } catch {
         // Ignore malformed tool JSON
       }
     }
+
+    // 2. Fenced JSON tool blocks or bare balanced {"tool":"...","args":{...}} objects
+    if (out.length === 0) {
+      const startRe = /\{\s*"tool"\s*:\s*"/g;
+      let sm: RegExpExecArray | null;
+      while ((sm = startRe.exec(text)) !== null) {
+        const startIdx = sm.index;
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        for (let i = startIdx; i < text.length; i++) {
+          const ch = text[i];
+          if (escaped) {
+            escaped = false;
+            continue;
+          }
+          if (ch === '\\' && inString) {
+            escaped = true;
+            continue;
+          }
+          if (ch === '"') {
+            inString = !inString;
+            continue;
+          }
+          if (inString) continue;
+          if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) {
+              const candidate = text.slice(startIdx, i + 1);
+              try {
+                const parsed = JSON.parse(candidate) as { tool?: string; args?: Record<string, unknown> };
+                pushCall(parsed.tool, parsed.args);
+              } catch {
+                // ignore non-parseable slice
+              }
+              break;
+            }
+          }
+        }
+      }
+    }
+
     return out;
   }
 

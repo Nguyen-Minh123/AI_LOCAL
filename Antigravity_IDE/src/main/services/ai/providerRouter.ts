@@ -71,6 +71,8 @@ export class ProviderRouter {
           ...process.env,
           OLLAMA_MODELS: OLLAMA_MODELS_DIR,
           OLLAMA_HOST: OLLAMA_HOST,
+          OLLAMA_NUM_PARALLEL: '2',
+          OLLAMA_MAX_LOADED_MODELS: '2',
           USERPROFILE: path.join(APP_ROOT, 'System', 'Home'),
           LOCALAPPDATA: path.join(APP_ROOT, 'System', 'Home', 'AppData', 'Local'),
           APPDATA: path.join(APP_ROOT, 'System', 'Home', 'AppData', 'Roaming'),
@@ -131,8 +133,8 @@ export class ProviderRouter {
     const installedMap = new Map(installed.map((m) => [m.name, m.size]));
     const localModels: ModelInfo[] = LOCAL_MODEL_CATALOG.map((m) => ({
       ...m,
-      localInstalled: installedMap.has(m.id),
-      sizeBytes: installedMap.get(m.id),
+      localInstalled: m.id === 'auto' ? true : installedMap.has(m.id),
+      sizeBytes: m.id === 'auto' ? undefined : installedMap.get(m.id),
     }));
     // Include any extra installed ollama models not in catalog (excluding embedding model)
     for (const tag of installed) {

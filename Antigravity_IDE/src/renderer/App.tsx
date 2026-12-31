@@ -316,25 +316,40 @@ export const App: React.FC = () => {
     setActivePage('chat');
     setNavHistory((prev) => [...prev.slice(0, navIdx + 1), id]);
     setNavIdx((v) => v + 1);
+    const target = conversations.find((c) => c.id === id);
+    if (target?.workspaceRoot && target.workspaceRoot.toLowerCase() !== workspaceRoot.toLowerCase()) {
+      selectProject(target.workspaceRoot, false);
+    }
   };
 
   const newConversation = async (projRoot?: string) => {
+    const targetRoot = projRoot !== undefined ? projRoot : workspaceRoot;
+    const proj = projects.find((p) => p.rootPath.toLowerCase() === (targetRoot || '').toLowerCase());
     const conv = await window.antigravity.agents.create({
       name: 'New Conversation',
       provider: settings.defaultProvider,
       model: settings.defaultModel,
-      executionPolicy: settings.executionPolicy,
-      workspaceRoot: projRoot || workspaceRoot,
+      executionPolicy: proj?.executionPolicy || settings.executionPolicy,
+      workspaceRoot: targetRoot,
     });
     setConversations((prev) => [conv, ...prev]);
-    selectConversation(conv.id);
-    if (projRoot && projRoot !== workspaceRoot) {
-      await selectProject(projRoot);
+    setActiveConvId(conv.id);
+    setActivePage('chat');
+    setNavHistory((prev) => [...prev.slice(0, navIdx + 1), conv.id]);
+    setNavIdx((v) => v + 1);
+    if (targetRoot && targetRoot.toLowerCase() !== workspaceRoot.toLowerCase()) {
+      await selectProject(targetRoot, false);
     }
   };
 
   const activeConv = conversations.find((c) => c.id === activeConvId) || conversations[0] || null;
   const splitConv = splitConvId ? conversations.find((c) => c.id === splitConvId) || null : null;
+  const activeProject = projects.find(
+    (p) => p.rootPath.toLowerCase() === ((activeConv?.workspaceRoot || workspaceRoot) || '').toLowerCase()
+  );
+  const effectiveDefaultPolicy: ExecutionPolicy =
+    activeProject?.executionPolicy ||
+    ((settings.executionPolicy as string) === 'always-proceed' ? 'turbo' : settings.executionPolicy);
 
   const sendToConversation = async (
     targetConv: AgentRecord | null,
@@ -445,13 +460,23 @@ export const App: React.FC = () => {
           onSelectPage={setActivePage}
           projects={projects}
           activeProjectPath={workspaceRoot}
-          onSelectProject={selectProject}
+          onSelectProject={(root) => selectProject(root, false)}
+          onOpenProjectFiles={(root) => selectProject(root, true)}
           onAddProjectFolder={handlePickFolder}
+          onUpdateProject={async (proj) => {
+            await window.antigravity.projects.update(proj);
+            setProjects((prev) => prev.map((x) => (x.id === proj.id ? proj : x)));
+          }}
+          onDeleteProject={async (id) => {
+            await window.antigravity.projects.delete(id);
+            setProjects((prev) => prev.filter((x) => x.id !== id));
+          }}
           conversations={conversations}
           activeConversationId={activeConv?.id || null}
           onSelectConversation={selectConversation}
           onNewConversation={newConversation}
           onPinConversation={(id) => window.antigravity.agents.togglePin(id)}
+          onRenameConversation={(id, title) => window.antigravity.agents.rename(id, title)}
           onForkConversation={async (id) => {
             const forked = await window.antigravity.agents.fork(id);
             if (forked) selectConversation(forked.id);
@@ -542,7 +567,7 @@ export const App: React.FC = () => {
                 window.antigravity.agents.sendMessage(
                   activeConv.id,
                   `Proceed with implementing this approved plan using real tool calls:\n\n${art.content}`,
-                  { mode: 'agent', executionPolicy: 'always-proceed' }
+                  { mode: 'agent', executionPolicy: 'turbo' }
                 )
               }
               onOpenReview={() => openSideTab({ kind: 'review', title: 'Review' })}
@@ -562,7 +587,7 @@ export const App: React.FC = () => {
               }
               defaultProvider={settings.defaultProvider}
               defaultModel={settings.defaultModel}
-              defaultPolicy={settings.executionPolicy}
+              defaultPolicy={effectiveDefaultPolicy}
               draftInjection={draftInjection}
               onClearDraftInjection={() => setDraftInjection(null)}
               compact={Boolean(splitConv || sidePanelOpen)}
@@ -672,7 +697,7 @@ export const App: React.FC = () => {
             window.antigravity.agents.sendMessage(
               activeConv.id,
               `Proceed with implementing this approved plan:\n\n${art.content}`,
-              { mode: 'agent', executionPolicy: 'always-proceed' }
+              { mode: 'agent', executionPolicy: 'turbo' }
             )
           }
           onQuoteToChat={(text) => setDraftInjection(text)}

@@ -242,7 +242,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     <option value="request-review">Request Review (Default)</option>
                     <option value="auto">Auto (Pause only on destructive commands)</option>
-                    <option value="always-proceed">Always Proceed (No confirmation)</option>
+                    <option value="turbo">Turbo — Run all commands without restrictions.</option>
                     <option value="plan-only">Plan Only</option>
                   </select>
                 </div>

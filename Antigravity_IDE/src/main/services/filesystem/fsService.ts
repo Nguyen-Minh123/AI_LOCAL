@@ -292,8 +292,10 @@ export class FsService {
     this.watcher = null;
   }
 
-  public async readFile(filePath: string): Promise<ReadFileResult> {
-    const resolved = this.workspaceRoot ? resolveInWorkspace(this.workspaceRoot, filePath) : path.resolve(filePath);
+  public async readFile(filePath: string, allowOutsideWorkspace = false): Promise<ReadFileResult> {
+    const resolved = this.workspaceRoot
+      ? resolveInWorkspace(this.workspaceRoot, filePath, allowOutsideWorkspace)
+      : path.resolve(filePath);
     return this.readFileRaw(resolved);
   }
 
@@ -379,9 +381,13 @@ export class FsService {
     };
   }
 
-  public writeFile(filePath: string, content: string): { ok: boolean; beforeContent: string; error?: string } {
+  public writeFile(
+    filePath: string,
+    content: string,
+    allowOutsideWorkspace = false
+  ): { ok: boolean; beforeContent: string; error?: string } {
     try {
-      const resolved = resolveInWorkspace(this.workspaceRoot, filePath);
+      const resolved = resolveInWorkspace(this.workspaceRoot, filePath, allowOutsideWorkspace);
       const existed = fs.existsSync(resolved);
       const before = existed ? fs.readFileSync(resolved, 'utf8') : '';
       fs.mkdirSync(path.dirname(resolved), { recursive: true });
@@ -462,9 +468,12 @@ export class FsService {
     }
   }
 
-  public delete(targetPath: string): { ok: boolean; beforeContent: string; error?: string } {
+  public delete(
+    targetPath: string,
+    allowOutsideWorkspace = false
+  ): { ok: boolean; beforeContent: string; error?: string } {
     try {
-      const resolved = resolveInWorkspace(this.workspaceRoot, targetPath);
+      const resolved = resolveInWorkspace(this.workspaceRoot, targetPath, allowOutsideWorkspace);
       if (resolved.toLowerCase() === path.resolve(this.workspaceRoot).toLowerCase()) {
         return { ok: false, beforeContent: '', error: 'Cannot delete workspace root folder.' };
       }

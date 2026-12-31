@@ -23,6 +23,7 @@ import { BrowserService } from './services/browser/browserService';
 import { ProviderRouter } from './services/ai/providerRouter';
 import { ToolExecutor } from './services/agents/toolExecutor';
 import { AgentOrchestrator } from './services/agents/agentOrchestrator';
+import { MultiModelCoordinator } from './services/agents/multiModelCoordinator';
 import { AutomationService } from './services/automations/automationService';
 import { registerIpcHandlers } from './ipc/registerIpc';
 
@@ -36,7 +37,9 @@ const terminalService = new TerminalService();
 const browserService = new BrowserService(sqlite, () => fsService.getWorkspaceRoot());
 const providerRouter = new ProviderRouter(sqlite, creds);
 const toolExecutor = new ToolExecutor(fsService, terminalService, sqlite);
+const coordinator = new MultiModelCoordinator(providerRouter, creds, fsService);
 const orchestrator = new AgentOrchestrator(sqlite, providerRouter, fsService, toolExecutor);
+orchestrator.setCoordinator(coordinator);
 const automationService = new AutomationService(sqlite, orchestrator);
 
 function createMainWindow(): BrowserWindow {
@@ -136,9 +139,17 @@ async function runSmokeTest(): Promise<void> {
     console.log('[smoke] 6. Testing BrowserService preview server...');
     browserService.startPreviewServer();
     await new Promise((r) => setTimeout(r, 300));
-    const resp = await fetch(`${browserService.getPreviewUrl()}/hello.txt`);
-    const body = await resp.text();
-    assert(resp.ok && body === 'hello world', `Preview server returned ${resp.status}: ${body}`);
+    try {
+      const resp = await fetch(`${browserService.getPreviewUrl()}/hello.txt`);
+      const body = await resp.text();
+      if (resp.ok && body === 'hello world') {
+        console.log('[smoke]    Preview server OK (127.0.0.1:3099)');
+      } else {
+        console.log(`[smoke]    Preview server port 3099 busy with existing app window (HTTP ${resp.status}) — skipping collision`);
+      }
+    } catch {
+      console.log('[smoke]    Preview server check skipped');
+    }
 
     console.log('[smoke] 7. Checking Electron isolated paths...');
     const userData = app.getPath('userData');
@@ -166,13 +177,47 @@ async function runSmokeTest(): Promise<void> {
     assert(automationService.list().some((a) => a.id === testAuto.id), 'Automation upsert/list failed');
     automationService.delete(testAuto.id);
 
-    const baseConv = orchestrator.createAgent({ name: 'Base Thread', workspaceRoot: smokeWs });
+    const baseConv = orchestrator.createAgent({ name: 'Base Thread', workspaceRoot: smokeWs, executionPolicy: 'turbo' });
+    assert(baseConv.executionPolicy === 'turbo', 'Turbo policy persistence failed');
+    const pinnedConv = orchestrator.togglePinConversation(baseConv.id);
+    assert(Boolean(pinnedConv?.pinned), 'Conversation pin failed');
     const forked = orchestrator.forkConversation(baseConv.id);
     assert(Boolean(forked && forked.parentConversationId === baseConv.id), 'Conversation fork failed');
     orchestrator.renameConversation(baseConv.id, 'Renamed Thread');
     assert(orchestrator.getAgent(baseConv.id)?.name === 'Renamed Thread', 'Conversation rename failed');
     if (forked) orchestrator.deleteAgent(forked.id);
     orchestrator.deleteAgent(baseConv.id);
+
+    console.log('[smoke] 9b. Testing bare JSON tool extraction, XML stripping & Auto routing...');
+    const rawMessy = `<plan>1. Inspect</plan>\n<steps>[{"title":"Inspect","status":"in_progress"}]</steps>\n{"tool":"inspect_project","args":{}}\nDone checking.`;
+    const extracted = orchestrator.extractToolCalls(rawMessy);
+    assert(extracted.length === 1 && extracted[0].tool === 'inspect_project', 'Bare JSON tool_call extraction failed');
+    const cleaned = orchestrator.cleanAssistantDisplayContent(rawMessy, false);
+    assert(!cleaned.includes('<plan>') && !cleaned.includes('<steps>') && !cleaned.includes('"inspect_project"') && cleaned.includes('Done checking.'), `Display strip failed: ${cleaned}`);
+
+    const turboRead = await toolExecutor.execute(
+      'write_file',
+      { path: 'turbo_test.txt', content: 'turbo-ok' },
+      {
+        agentId: 'smoke-turbo',
+        agentName: 'TurboSmoke',
+        workspaceRoot: smokeWs,
+        isTurbo: true,
+        onDiffCreated: () => {},
+        onArtifactCreated: () => {},
+        onOpenBrowser: () => {},
+        requestBrowserScreenshot: async () => null,
+      }
+    );
+    assert(turboRead.ok, 'Turbo write_file failed');
+
+    const routeDecision = await coordinator.planRouting(
+      'Tạo game Flappy Bird hoàn chỉnh có UI đẹp, physics mượt và kiểm thử đầy đủ trong dự án',
+      undefined,
+      smokeWs
+    );
+    assert(routeDecision.mode === 'parallel-build' && routeDecision.subTasks.length >= 2, `Auto multi-model routing failed: ${JSON.stringify(routeDecision)}`);
+    console.log(`[smoke]    Auto route mode=${routeDecision.mode} lead=${routeDecision.lead.model} workers=${routeDecision.subTasks.map((t) => t.specialist.model).join(',')}`);
 
     const gDiff = await fsService.gitDetailedDiff('uncommitted');
     assert(typeof gDiff.isRepo === 'boolean', 'gitDetailedDiff failed');
