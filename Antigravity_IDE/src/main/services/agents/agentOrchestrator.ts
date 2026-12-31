@@ -73,9 +73,27 @@ export class AgentOrchestrator {
     this.toolExecutor = toolExecutor;
 
     // Load persisted agents from SQLite (normalize legacy 'always-proceed' -> 'turbo')
-    for (const ag of this.sqlite.listAgents()) {
+    // and prune redundant empty 0-message "New Conversation" rows per workspace
+    const loaded = this.sqlite.listAgents();
+    const emptySeenByWs = new Set<string>();
+    const hasNonEmptyByWs = new Set<string>();
+    const normWs = (p: string) => (p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+    for (const ag of loaded) {
+      if (ag.messages.length > 0) hasNonEmptyByWs.add(normWs(ag.workspaceRoot));
+    }
+    for (const ag of loaded) {
       if ((ag.executionPolicy as string) === 'always-proceed') {
         ag.executionPolicy = 'turbo';
+      }
+      const key = normWs(ag.workspaceRoot);
+      const isBlankDefault = ag.messages.length === 0 && (ag.name === 'New Conversation' || !ag.task) && !ag.pinned;
+      if (isBlankDefault) {
+        if (hasNonEmptyByWs.has(key) || emptySeenByWs.has(key)) {
+          // Prune redundant blank conversation
+          this.sqlite.deleteAgent(ag.id);
+          continue;
+        }
+        emptySeenByWs.add(key);
       }
       this.agents.set(ag.id, ag);
     }
@@ -119,14 +137,38 @@ export class AgentOrchestrator {
     workspaceRoot?: string;
   }): AgentRecord {
     const settings = this.sqlite.getSettings();
+    const ws = input.workspaceRoot !== undefined ? input.workspaceRoot : this.fsService.getWorkspaceRoot() || settings.lastWorkspace || '';
+    const normWs = (p: string) => (p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+    const wantsBlankDefault = !input.task?.trim() && (!input.name || input.name.trim() === 'New Conversation');
+
+    // Reuse an existing idle empty default "New Conversation" in the same project instead of creating duplicate blank rows
+    if (wantsBlankDefault) {
+      const existingEmpty = Array.from(this.agents.values()).find(
+        (a) =>
+          normWs(a.workspaceRoot) === normWs(ws) &&
+          a.messages.length === 0 &&
+          a.state === 'idle' &&
+          a.name === 'New Conversation' &&
+          !a.task &&
+          !a.pinned
+      );
+      if (existingEmpty) {
+        existingEmpty.provider = input.provider || existingEmpty.provider;
+        existingEmpty.model = input.model || existingEmpty.model;
+        existingEmpty.executionPolicy = input.executionPolicy || existingEmpty.executionPolicy;
+        this.persistAndEmit(existingEmpty);
+        return existingEmpty;
+      }
+    }
+
     const id = `ag-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const agent: AgentRecord = {
       id,
       name: input.name?.trim() || 'New Conversation',
       task: input.task?.trim() || '',
-      workspaceRoot: input.workspaceRoot || this.fsService.getWorkspaceRoot() || settings.lastWorkspace || '',
+      workspaceRoot: ws,
       provider: input.provider || settings.defaultProvider || 'ollama',
-      model: input.model || settings.defaultModel || 'qwen2.5-coder:7b',
+      model: input.model || settings.defaultModel || 'auto',
       mode: input.mode || 'agent',
       executionPolicy: input.executionPolicy || settings.executionPolicy || 'request-review',
       state: 'idle',

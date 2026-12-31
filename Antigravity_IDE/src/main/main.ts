@@ -43,7 +43,7 @@ orchestrator.setCoordinator(coordinator);
 const automationService = new AutomationService(sqlite, orchestrator);
 
 function createMainWindow(): BrowserWindow {
-  const iconPath = path.join(APP_ROOT, 'Studio_Web_UI', 'minhphe.ico');
+  const iconPath = path.join(__dirname, '..', '..', 'public', 'minhphe.ico');
   const win = new BrowserWindow({
     width: 1480,
     height: 920,
@@ -179,6 +179,10 @@ async function runSmokeTest(): Promise<void> {
 
     const baseConv = orchestrator.createAgent({ name: 'Base Thread', workspaceRoot: smokeWs, executionPolicy: 'turbo' });
     assert(baseConv.executionPolicy === 'turbo', 'Turbo policy persistence failed');
+    const blank1 = orchestrator.createAgent({ name: 'New Conversation', workspaceRoot: smokeWs });
+    const blank2 = orchestrator.createAgent({ name: 'New Conversation', workspaceRoot: smokeWs });
+    assert(blank1.id === blank2.id, 'Duplicate empty New Conversation was created instead of reusing');
+    orchestrator.deleteAgent(blank1.id);
     const pinnedConv = orchestrator.togglePinConversation(baseConv.id);
     assert(Boolean(pinnedConv?.pinned), 'Conversation pin failed');
     const forked = orchestrator.forkConversation(baseConv.id);
@@ -187,6 +191,13 @@ async function runSmokeTest(): Promise<void> {
     assert(orchestrator.getAgent(baseConv.id)?.name === 'Renamed Thread', 'Conversation rename failed');
     if (forked) orchestrator.deleteAgent(forked.id);
     orchestrator.deleteAgent(baseConv.id);
+
+    console.log('[smoke] 9c. Testing upgraded parse_doc.py & per-file Map-Reduce doc routing...');
+    fsService.createFile('doc1.md', '# Report 1\nSummary alpha');
+    fsService.createFile('doc2.md', '# Report 2\nSummary beta');
+    const docRoute = await coordinator.planRouting('Phân tích tất cả tài liệu trong thư mục dự án này', undefined, smokeWs);
+    assert(docRoute.mode === 'parallel-analysis' && docRoute.subTasks.length >= 2, `Expected per-file Map-Reduce >= 2 tasks, got ${docRoute.subTasks.length}`);
+    console.log(`[smoke]    Doc Map-Reduce tasks=${docRoute.subTasks.length}: ${docRoute.subTasks.map((t) => t.role).join(' | ')}`);
 
     console.log('[smoke] 9b. Testing bare JSON tool extraction, XML stripping & Auto routing...');
     const rawMessy = `<plan>1. Inspect</plan>\n<steps>[{"title":"Inspect","status":"in_progress"}]</steps>\n{"tool":"inspect_project","args":{}}\nDone checking.`;

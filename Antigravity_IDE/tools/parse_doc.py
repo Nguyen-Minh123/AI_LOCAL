@@ -4,8 +4,11 @@ import json
 import zipfile
 import xml.etree.ElementTree as ET
 import re
+import logging
 
-MAX_CHARS = 36000
+logging.getLogger('pypdf').setLevel(logging.ERROR)
+
+MAX_CHARS = 48000
 
 
 def read_text_fallback(path):
@@ -129,40 +132,80 @@ def parse_xlsx(path):
             (f for f in z.namelist() if re.match(r'xl/worksheets/sheet\d+\.xml$', f)),
             key=lambda s: int(re.search(r'(\d+)\.xml$', s).group(1))
         )
-        out = []
+        out = [f"[Tệp Excel gồm {len(sheet_files)} sheet]"]
         for idx, sf in enumerate(sheet_files, 1):
             sname = sheet_names.get(idx, f'Sheet {idx}')
-            root = ET.fromstring(z.read(sf))
-            rows_txt = [f"--- Sheet: {sname} ---"]
-            row_count = 0
-            for row in root.iter():
-                if not row.tag.endswith('}row'):
-                    continue
-                vals = []
-                for c in row:
-                    if not c.tag.endswith('}c'):
-                        continue
-                    ctype = c.attrib.get('t', '')
-                    val = ''
-                    if ctype == 'inlineStr':
-                        val = ''.join(t.text or '' for t in c.iter() if t.tag.endswith('}t'))
-                    else:
-                        v_el = next((ch for ch in c if ch.tag.endswith('}v')), None)
-                        if v_el is not None and v_el.text is not None:
-                            if ctype == 's':
-                                si_idx = int(v_el.text)
-                                val = shared[si_idx] if 0 <= si_idx < len(shared) else v_el.text
+            all_rows = []
+            max_cols = 0
+            # Stream with iterparse to stay fast & low-RAM on 10MB+ spreadsheets
+            with z.open(sf) as fp:
+                for _event, elem in ET.iterparse(fp, events=('end',)):
+                    if elem.tag.endswith('}row'):
+                        vals = []
+                        for c in elem:
+                            if not c.tag.endswith('}c'):
+                                continue
+                            ctype = c.attrib.get('t', '')
+                            val = ''
+                            if ctype == 'inlineStr':
+                                val = ''.join(t.text or '' for t in c.iter() if t.tag.endswith('}t'))
                             else:
-                                val = v_el.text
-                    vals.append(val.replace('\n', ' ').strip())
-                if any(vals):
-                    rows_txt.append('| ' + ' | '.join(vals) + ' |')
-                    row_count += 1
-                    if row_count >= 250:
-                        rows_txt.append('... (đã hiển thị 250 dòng đầu)')
-                        break
-            out.append('\n'.join(rows_txt))
+                                v_el = next((ch for ch in c if ch.tag.endswith('}v')), None)
+                                if v_el is not None and v_el.text is not None:
+                                    if ctype == 's':
+                                        try:
+                                            si_idx = int(v_el.text)
+                                            val = shared[si_idx] if 0 <= si_idx < len(shared) else v_el.text
+                                        except Exception:
+                                            val = v_el.text
+                                    else:
+                                        val = v_el.text
+                            vals.append(val.replace('\n', ' ').strip())
+                        if any(vals):
+                            if len(vals) > max_cols:
+                                max_cols = len(vals)
+                            all_rows.append(vals)
+                        elem.clear()
+
+            total_rows = len(all_rows)
+            sheet_lines = [f"--- Sheet: {sname} ({total_rows} dòng có dữ liệu, ~{max_cols} cột) ---"]
+            if total_rows == 0:
+                sheet_lines.append("(Sheet trống)")
+            elif total_rows <= 65:
+                for r in all_rows:
+                    sheet_lines.append('| ' + ' | '.join(r) + ' |')
+            else:
+                header = all_rows[0]
+                sheet_lines.append('Header: | ' + ' | '.join(header) + ' |')
+                for r in all_rows[1:41]:
+                    sheet_lines.append('| ' + ' | '.join(r) + ' |')
+                mid_start = max(41, (total_rows // 2) - 5)
+                mid_end = min(total_rows - 15, mid_start + 10)
+                if mid_start > 41:
+                    sheet_lines.append(f"... [đã rút gọn {mid_start - 41} dòng giữa] ...")
+                for r in all_rows[mid_start:mid_end]:
+                    sheet_lines.append('| ' + ' | '.join(r) + ' |')
+                tail_start = max(mid_end, total_rows - 15)
+                if tail_start > mid_end:
+                    sheet_lines.append(f"... [đã rút gọn {tail_start - mid_end} dòng trước cuối] ...")
+                for r in all_rows[tail_start:]:
+                    sheet_lines.append('| ' + ' | '.join(r) + ' |')
+                sheet_lines.append(f"[Tổng cộng sheet '{sname}': {total_rows} dòng dữ liệu]")
+            out.append('\n'.join(sheet_lines))
         return '\n\n'.join(out), len(sheet_files)
+
+
+def parse_csv(path):
+    raw = read_text_fallback(path)
+    lines = [l for l in raw.splitlines() if l.strip()]
+    total = len(lines)
+    if total <= 400:
+        return raw, total
+    out = [f"[Tệp CSV/TSV gồm {total} dòng]"]
+    out.extend(lines[:51])
+    out.append(f"... [đã rút gọn {total - 71} dòng ở giữa] ...")
+    out.extend(lines[-20:])
+    return '\n'.join(out), total
 
 
 def parse_odf(path):
@@ -205,6 +248,10 @@ def main():
         return
     path = sys.argv[1]
     orig_name = sys.argv[2] if len(sys.argv) >= 3 else os.path.basename(path)
+    try:
+        max_chars = int(sys.argv[3]) if len(sys.argv) >= 4 else MAX_CHARS
+    except Exception:
+        max_chars = MAX_CHARS
     ext = os.path.splitext(orig_name)[1].lower()
     pages = None
 
@@ -221,6 +268,9 @@ def main():
         elif ext in ('.xlsx', '.xlsm'):
             text, pages = parse_xlsx(path)
             ftype = 'XLSX'
+        elif ext in ('.csv', '.tsv'):
+            text, pages = parse_csv(path)
+            ftype = ext[1:].upper()
         elif ext in ('.odt', '.ods', '.odp'):
             text, pages = parse_odf(path)
             ftype = ext[1:].upper()
@@ -232,8 +282,8 @@ def main():
             ftype = ext[1:].upper() if ext else 'FILE'
 
         truncated = False
-        if len(text) > MAX_CHARS:
-            text = text[:MAX_CHARS] + '\n\n[... Nội dung dài đã được rút gọn ở mức 36,000 ký tự để tối ưu ngữ cảnh AI cục bộ ...]'
+        if len(text) > max_chars:
+            text = text[:max_chars] + f'\n\n[... Nội dung dài đã được rút gọn ở mức {max_chars:,} ký tự để tối ưu ngữ cảnh AI cục bộ ...]'
             truncated = True
 
         print(json.dumps({

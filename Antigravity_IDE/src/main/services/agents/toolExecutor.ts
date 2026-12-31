@@ -123,13 +123,22 @@ export class ToolExecutor {
 
         case 'read_file': {
           const target = String(args.path || '');
+          const offset = Math.max(0, Number(args.offset || 0));
+          const limit = Math.min(48000, Math.max(1000, Number(args.limit || 24000)));
           const resolved = resolveInWorkspace(ws, target, Boolean(ctx.isTurbo));
           const res = await this.fsService.readFile(resolved, Boolean(ctx.isTurbo));
           if (!res.ok) return { ok: false, output: res.error || 'Read failed' };
           if (res.kind === 'image') {
             return { ok: true, output: `[Image file: ${res.name}, ${res.size} bytes. Use Vision model or OCR to inspect.]` };
           }
-          return { ok: true, output: res.content.slice(0, 18000) };
+          const total = res.content.length;
+          const end = Math.min(total, offset + limit);
+          const chunk = res.content.slice(offset, end);
+          const header =
+            total > limit || offset > 0
+              ? `[File: ${res.name} | Chars ${offset}..${end} of ${total}${end < total ? ` — call read_file with offset=${end} for more` : ''}]\n`
+              : '';
+          return { ok: true, output: header + chunk };
         }
 
         case 'write_file': {

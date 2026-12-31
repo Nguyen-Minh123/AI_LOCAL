@@ -9,10 +9,10 @@ export const OLLAMA_MODELS_DIR = `${APP_ROOT}\\Kho_Du_Lieu_Models`;
 export const OLLAMA_HOST = '127.0.0.1:11434';
 export const OLLAMA_URL = `http://${OLLAMA_HOST}`;
 export const SD_CLI_EXE = `${APP_ROOT}\\Runtime\\sd_vulkan\\sd-cli.exe`;
-export const DREAMSHAPER_MODEL = `${APP_ROOT}\\04_Mo_Hinh_Tao_Hinh_Anh_Game_Web\\DreamShaper_8_pruned.safetensors`;
-export const SD_OUTPUT_DIR = `${APP_ROOT}\\04_Mo_Hinh_Tao_Hinh_Anh_Game_Web\\Output_Images`;
-export const PARSE_DOC_PY = `${APP_ROOT}\\Studio_Web_UI\\parse_doc.py`;
-export const CONTINUE_CONFIG_PATH = `${APP_ROOT}\\05_Mo_Hinh_Doc_Codebase_Du_An_Lon\\cau_hinh_vscode_continue.json`;
+export const DREAMSHAPER_MODEL = `${APP_ROOT}\\Kho_Du_Lieu_Models\\DreamShaper_8_pruned.safetensors`;
+export const SD_OUTPUT_DIR = `${APP_ROOT}\\Projects\\Generated_Images`;
+export const PARSE_DOC_PY = `${APP_ROOT}\\Antigravity_IDE\\tools\\parse_doc.py`;
+export const CONTINUE_CONFIG_PATH = `${APP_ROOT}\\Antigravity_IDE\\config\\cau_hinh_vscode_continue.json`;
 export const PREVIEW_PORT = 3099;
 export const PREVIEW_URL = `http://127.0.0.1:${PREVIEW_PORT}`;
 

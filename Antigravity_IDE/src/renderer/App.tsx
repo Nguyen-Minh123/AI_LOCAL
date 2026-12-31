@@ -24,6 +24,33 @@ import { PluginsPage } from './components/pages/PluginsPage';
 import { SearchModal } from './components/layout/SearchModal';
 import { SettingsModal } from './components/settings/SettingsModal';
 
+function dedupeConversations(list: AgentRecord[]): AgentRecord[] {
+  const map = new Map<string, AgentRecord>();
+  for (const item of list) {
+    const prev = map.get(item.id);
+    if (!prev || item.updatedAt >= prev.updatedAt) {
+      map.set(item.id, item);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+function upsertConversation(list: AgentRecord[], incoming: AgentRecord): AgentRecord[] {
+  return dedupeConversations([incoming, ...list.filter((x) => x.id !== incoming.id)]);
+}
+
+function dedupeProjects(list: ProjectRecord[]): ProjectRecord[] {
+  const seen = new Set<string>();
+  const out: ProjectRecord[] = [];
+  for (const p of list) {
+    const key = (p.rootPath || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(p);
+  }
+  return out;
+}
+
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -93,7 +120,7 @@ export const App: React.FC = () => {
       if (!existingProjs.some((p) => p.rootPath.toLowerCase() === res.root.toLowerCase())) {
         await window.antigravity.projects.create(res.root);
       }
-      setProjects(await window.antigravity.projects.list());
+      setProjects(dedupeProjects(await window.antigravity.projects.list()));
     } catch {
       // ignore
     }
@@ -141,7 +168,7 @@ export const App: React.FC = () => {
       ]);
       setSettings(cfg);
       setOverviewOpen(cfg.overviewOpenByDefault ?? true);
-      setProjects(projList);
+      setProjects(dedupeProjects(projList));
       setAutomations(autoList);
       setMaximized(isMax);
       document.documentElement.setAttribute('data-theme', cfg.theme);
@@ -160,14 +187,15 @@ export const App: React.FC = () => {
         }
         if (!projList.some((p) => p.rootPath.toLowerCase() === cfg.lastWorkspace.toLowerCase())) {
           const p = await window.antigravity.projects.create(cfg.lastWorkspace);
-          setProjects((prev) => [p, ...prev]);
+          setProjects((prev) => dedupeProjects([p, ...prev]));
         }
       }
 
       if (convList.length > 0) {
-        setConversations(convList);
-        setActiveConvId(convList[0].id);
-        setNavHistory([convList[0].id]);
+        const cleanList = dedupeConversations(convList);
+        setConversations(cleanList);
+        setActiveConvId(cleanList[0].id);
+        setNavHistory([cleanList[0].id]);
         setNavIdx(0);
       } else {
         const created = await window.antigravity.agents.create({
@@ -176,7 +204,7 @@ export const App: React.FC = () => {
           model: cfg.defaultModel,
           executionPolicy: cfg.executionPolicy,
         });
-        setConversations([created]);
+        setConversations((prev) => upsertConversation(prev, created));
         setActiveConvId(created.id);
         setNavHistory([created.id]);
         setNavIdx(0);
@@ -216,13 +244,7 @@ export const App: React.FC = () => {
       window.antigravity.window.onMaximizedChange(setMaximized),
       window.antigravity.fs.onFsChanged(() => refreshTree()),
       window.antigravity.agents.onUpdated((ag) => {
-        setConversations((prev) => {
-          const idx = prev.findIndex((x) => x.id === ag.id);
-          if (idx === -1) return [ag, ...prev];
-          const copy = [...prev];
-          copy[idx] = ag;
-          return copy;
-        });
+        setConversations((prev) => upsertConversation(prev, ag));
       }),
       window.antigravity.agents.onDeleted((id) => {
         setConversations((prev) => {
@@ -332,7 +354,7 @@ export const App: React.FC = () => {
       executionPolicy: proj?.executionPolicy || settings.executionPolicy,
       workspaceRoot: targetRoot,
     });
-    setConversations((prev) => [conv, ...prev]);
+    setConversations((prev) => upsertConversation(prev, conv));
     setActiveConvId(conv.id);
     setActivePage('chat');
     setNavHistory((prev) => [...prev.slice(0, navIdx + 1), conv.id]);
@@ -365,7 +387,7 @@ export const App: React.FC = () => {
         executionPolicy: opts.executionPolicy,
         workspaceRoot,
       });
-      setConversations((prev) => [conv!, ...prev]);
+      setConversations((prev) => upsertConversation(prev, conv!));
       setActiveConvId(conv.id);
     }
     await window.antigravity.agents.sendMessage(conv.id, content, {

@@ -73,6 +73,7 @@ export class ProviderRouter {
           OLLAMA_HOST: OLLAMA_HOST,
           OLLAMA_NUM_PARALLEL: '2',
           OLLAMA_MAX_LOADED_MODELS: '2',
+          OLLAMA_CONTEXT_LENGTH: '16384',
           USERPROFILE: path.join(APP_ROOT, 'System', 'Home'),
           LOCALAPPDATA: path.join(APP_ROOT, 'System', 'Home', 'AppData', 'Local'),
           APPDATA: path.join(APP_ROOT, 'System', 'Home', 'AppData', 'Roaming'),
@@ -329,21 +330,49 @@ export class ProviderRouter {
       if (!ok) {
         throw new Error('Ollama (local) is offline. Make sure D:\\AI_Models\\Runtime\\ollama\\ollama.exe exists.');
       }
-      const res = await fetch(`${OLLAMA_URL}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: messages.map((m) => ({
-            role: m.role,
-            content: m.content,
-            ...(m.images && m.images.length > 0 ? { images: m.images } : {}),
-          })),
-          stream: true,
-          options: { temperature: 0.25 },
-        }),
-        signal,
-      });
+      const sendOllama = async (msgs: UnifiedChatMessage[], numCtx: number) =>
+        fetch(`${OLLAMA_URL}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            messages: msgs.map((m) => ({
+              role: m.role,
+              content: m.content,
+              ...(m.images && m.images.length > 0 ? { images: m.images } : {}),
+            })),
+            stream: true,
+            options: { temperature: 0.25, num_ctx: numCtx, num_predict: 3072 },
+          }),
+          signal,
+        });
+
+      let res = await sendOllama(messages, 16384);
+      if (!res.ok && res.status === 400) {
+        const errText1 = await res.text().catch(() => '');
+        if (/context length|too long/i.test(errText1)) {
+          // Retry 1: expand KV cache to 32K
+          res = await sendOllama(messages, 32768);
+          if (!res.ok && res.status === 400) {
+            const errText2 = await res.text().catch(() => '');
+            if (/context length|too long/i.test(errText2)) {
+              // Retry 2: compress oversized messages so turn never breaks on HTTP 400
+              const compressed = messages.map((m) => {
+                if (m.content.length <= 8000) return m;
+                return {
+                  ...m,
+                  content: `${m.content.slice(0, 4500)}\n\n...[middle content compressed to fit context]...\n\n${m.content.slice(-2500)}`,
+                };
+              });
+              res = await sendOllama(compressed, 16384);
+            } else {
+              throw new Error(`Ollama error (${res.status}): ${errText2 || res.statusText}`);
+            }
+          }
+        } else {
+          throw new Error(`Ollama error (${res.status}): ${errText1 || res.statusText}`);
+        }
+      }
       if (!res.ok || !res.body) {
         const errText = await res.text().catch(() => '');
         throw new Error(`Ollama error (${res.status}): ${errText || res.statusText}`);

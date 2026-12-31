@@ -8,24 +8,25 @@ Runtime/
 *.bin
 *.zip
 
-# Antigravity IDE (Electron) build outputs & dependencies
+# Antigravity App (Electron) build outputs & dependencies
 Antigravity_IDE/node_modules/
 Antigravity_IDE/dist/
 Antigravity_IDE/dist-electron/
+__pycache__/
+*.pyc
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
 
-# Local isolated home, Ollama private keys (id_ed25519), logs, temp, and personal chat history
+# Local isolated home, Ollama private keys, logs, temp, and personal chat history
 System/
 
-# User workspace projects created inside MinhPhe studio
-Projects/
-
-# User-generated images (keep only the small demo sample icon)
-04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/*
-!04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/Demo_RPG_Crystal_Sword_Icon.png
-!04_Mo_Hinh_Tao_Hinh_Anh_Game_Web/Output_Images/Demo_RPG_Crystal_Sword_Icon.json
+# User workspace projects & generated images
+Projects/*
+!Projects/Generated_Images/
+Projects/Generated_Images/*
+!Projects/Generated_Images/Demo_RPG_Crystal_Sword_Icon.png
+!Projects/Generated_Images/Demo_RPG_Crystal_Sword_Icon.json
 
 # OS / Editor junk
 .DS_Store

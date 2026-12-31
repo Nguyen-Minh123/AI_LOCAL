@@ -223,37 +223,57 @@ export class MultiModelCoordinator {
         }
       }
 
-      // Parallel extract documents via fsService.readFile (uses offline parse_doc.py for PDF/DOCX/XLSX/PPTX)
+      // PER-FILE MAP-REDUCE: create one focused specialist sub-task per document (never concatenate huge docs into 1 prompt!)
+      const docSpecialists = [sp.docAnalyst, sp.generalCoder, sp.webAppSpecialist];
       if (attachedDocs.length > 0) {
-        const docText = attachedDocs
-          .map((d) => `### ${d.name}\n${(d.textContent || '').slice(0, 9000)}`)
-          .join('\n\n');
-        subTasks.push({
-          role: `Document Analyst (${attachedDocs.length} attached)`,
-          task: `Read and extract key facts, tables, structure, and insights from these documents for the user request: "${prompt}"`,
-          specialist: sp.docAnalyst,
-          contextText: docText.slice(0, 22000),
+        attachedDocs.slice(0, 6).forEach((d, idx) => {
+          const text = (d.textContent || '').slice(0, 11000);
+          if (attachedDocs.length === 1 && text.length > 18000) {
+            // Split 1 massive document into 2 parallel chunks
+            const half = Math.ceil(text.length / 2);
+            subTasks.push({
+              role: `Doc Part 1 (${d.name})`,
+              task: `Extract all key facts, headings, numbers, and tables from Part 1 of "${d.name}" for: "${prompt}". Be concise (<= 1,500 chars).`,
+              specialist: sp.docAnalyst,
+              contextText: text.slice(0, half),
+            });
+            subTasks.push({
+              role: `Doc Part 2 (${d.name})`,
+              task: `Extract all key facts, headings, numbers, and tables from Part 2 of "${d.name}" for: "${prompt}". Be concise (<= 1,500 chars).`,
+              specialist: sp.generalCoder,
+              contextText: text.slice(half),
+            });
+          } else {
+            subTasks.push({
+              role: `Doc: ${d.name}`,
+              task: `Summarize and extract key facts, tables, dates, IDs, and insights from "${d.name}" for: "${prompt}". Keep digest under 1,500 characters.`,
+              specialist: docSpecialists[idx % docSpecialists.length],
+              contextText: text,
+            });
+          }
         });
       } else if (wsDocs.length > 0 && asksFolderAnalysis) {
-        const targetDocs = wsDocs.slice(0, 5);
+        const targetDocs = wsDocs.slice(0, 8);
         const docReads = await Promise.all(
           targetDocs.map(async (f) => {
             try {
               const r = await this.fsService.readFile(f.path, true);
-              if (r.ok && r.content) {
-                return `### ${f.relativePath}${r.pages ? ` (${r.pages} pages)` : ''}\n${r.content.slice(0, 5500)}`;
-              }
-              return `### ${f.relativePath}\n[Could not extract: ${r.error || 'unknown'}]`;
+              return { file: f, res: r };
             } catch (err) {
-              return `### ${f.relativePath}\n[Error: ${(err as Error).message}]`;
+              return { file: f, res: { ok: false, content: '', pages: null, error: (err as Error).message } };
             }
           })
         );
-        subTasks.push({
-          role: `Document Analyst (${targetDocs.length} file(s))`,
-          task: `Analyze and summarize all extracted contents from these project documents (${targetDocs.map((d) => d.name).join(', ')}) for the user request: "${prompt}"`,
-          specialist: sp.docAnalyst,
-          contextText: docReads.join('\n\n').slice(0, 22000),
+        docReads.forEach(({ file: f, res: r }, idx) => {
+          if (r.ok && r.content) {
+            const text = r.content.slice(0, 11000);
+            subTasks.push({
+              role: `Doc: ${f.name}`,
+              task: `Analyze "${f.relativePath}"${r.pages ? ` (${r.pages} pages/sheets)` : ''}. Extract all key facts, structure, columns, totals, names, dates, and main points for: "${prompt}". Return a concise structured digest (<= 1,500 chars).`,
+              specialist: docSpecialists[idx % docSpecialists.length],
+              contextText: text,
+            });
+          }
         });
       }
 
@@ -456,7 +476,10 @@ export class MultiModelCoordinator {
         );
         sub.status = 'completed';
         sub.durationMs = Date.now() - started;
-        sub.output = reply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        // Safe <think> strip so vision/reasoning models never emit empty strings if tags are unclosed
+        const stripped = reply.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<\/?think>/gi, '').trim();
+        const fallback = reply.replace(/<\/?think>/gi, '').trim();
+        sub.output = stripped || fallback;
         params.onSubagentUpdate({ ...sub });
         initialSteps[idx] = { ...initialSteps[idx], status: 'done' };
         params.onStepsUpdate([...initialSteps]);
