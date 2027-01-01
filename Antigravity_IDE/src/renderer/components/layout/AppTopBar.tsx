@@ -17,9 +17,11 @@ import {
   Columns2,
   FolderOpen,
   Settings,
+  Download,
+  Minimize2,
 } from 'lucide-react';
 import { LangCode } from '@shared/types';
-import { basename } from '../../stores/ideStore';
+import { basename } from '../../utils/paths';
 
 interface AppTopBarProps {
   projectPath: string;
@@ -41,6 +43,8 @@ interface AppTopBarProps {
   onRenameConversation: (title: string) => void;
   onForkConversation: () => void;
   onSplitRight: () => void;
+  onCompactConversation: () => void;
+  onExportConversation: () => void;
   onDeleteConversation: () => void;
   onOpenSettings: () => void;
   onNewConversation: () => void;
@@ -66,6 +70,8 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
   onRenameConversation,
   onForkConversation,
   onSplitRight,
+  onCompactConversation,
+  onExportConversation,
   onDeleteConversation,
   onOpenSettings,
   onNewConversation,
@@ -99,7 +105,6 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
 
   return (
     <header className="titlebar-drag h-10 bg-ide-bg border-b border-ide-border flex items-center justify-between px-2.5 shrink-0 gap-2">
-      {/* Left controls — matching Antigravity App */}
       <div className="flex items-center gap-1 min-w-0 titlebar-no-drag">
         <div className="relative" ref={appRef}>
           <button
@@ -111,7 +116,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
             <ChevronDown className="w-3 h-3 text-ide-muted" />
           </button>
           {appMenuOpen && (
-            <div className="absolute left-0 top-9 z-50 w-52 bg-ide-panel border border-ide-border rounded-lg shadow-2xl py-1 text-[12px]">
+            <div className="anim-pop absolute left-0 top-9 z-50 w-52 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[12px]">
               <button
                 onClick={() => {
                   setAppMenuOpen(false);
@@ -178,7 +183,6 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
           <Search className="w-4 h-4" />
         </button>
 
-        {/* Breadcrumb: project-name / Conversation Title */}
         <div className="flex items-center gap-1.5 ml-2 min-w-0 text-[12.5px]">
           <button
             onClick={onOpenFolder}
@@ -201,7 +205,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
                   setEditingTitle(false);
                 }
               }}
-              className="h-6 px-2 rounded bg-ide-panel border border-ide-accent text-[12.5px] text-ide-text outline-none selectable"
+              className="h-6 px-2 rounded bg-ide-panel border border-ide-text/40 text-[12.5px] text-ide-text outline-none selectable"
             />
           ) : (
             <button
@@ -215,7 +219,6 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
         </div>
       </div>
 
-      {/* Right controls */}
       <div className="flex items-center gap-1 shrink-0 titlebar-no-drag">
         <div className="relative" ref={moreRef}>
           <button
@@ -226,7 +229,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
             <MoreVertical className="w-4 h-4" />
           </button>
           {moreMenuOpen && (
-            <div className="absolute right-0 top-9 z-50 w-52 bg-ide-panel border border-ide-border rounded-lg shadow-2xl py-1 text-[12px]">
+            <div className="anim-pop absolute right-0 top-9 z-50 w-56 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[12px]">
               <button
                 onClick={() => {
                   setMoreMenuOpen(false);
@@ -247,15 +250,35 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
                 <GitFork className="w-3.5 h-3.5 text-ide-muted" />
                 {language === 'vi' ? 'Nhân bản (Fork)' : 'Fork Conversation'}
               </button>
+              <button
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  onCompactConversation();
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-ide-hover flex items-center gap-2"
+              >
+                <Minimize2 className="w-3.5 h-3.5 text-ide-muted" />
+                {language === 'vi' ? 'Tóm gọn ngữ cảnh (/compact)' : 'Compact Context (/compact)'}
+              </button>
+              <button
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  onExportConversation();
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-ide-hover flex items-center gap-2"
+              >
+                <Download className="w-3.5 h-3.5 text-ide-muted" />
+                {language === 'vi' ? 'Xuất file Markdown (.md)' : 'Export Markdown (.md)'}
+              </button>
               <div className="h-px bg-ide-border my-1" />
               <button
                 onClick={() => {
                   setMoreMenuOpen(false);
                   onDeleteConversation();
                 }}
-                className="w-full px-3 py-1.5 text-left hover:bg-ide-danger/15 text-ide-danger flex items-center gap-2"
+                className="w-full px-3 py-1.5 text-left hover:bg-ide-hover text-ide-text flex items-center gap-2"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 text-ide-muted" />
                 {language === 'vi' ? 'Xóa cuộc trò chuyện' : 'Delete Conversation'}
               </button>
             </div>
@@ -296,7 +319,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
         </button>
         <button
           onClick={() => window.antigravity.window.close()}
-          className="w-8 h-7 rounded flex items-center justify-center hover:bg-ide-danger hover:text-white text-ide-muted"
+          className="w-8 h-7 rounded flex items-center justify-center hover:bg-ide-accent hover:text-ide-accentText text-ide-muted"
           title="Close"
         >
           <X className="w-3.5 h-3.5" />

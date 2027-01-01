@@ -88,7 +88,7 @@ function getMime(ext: string): string {
 function runPythonParseDoc(filePath: string): Promise<{ ok: boolean; text?: string; pages?: number | null; truncated?: boolean; error?: string }> {
   return new Promise((resolve) => {
     if (!fs.existsSync(PARSE_DOC_PY)) {
-      resolve({ ok: false, error: 'parse_doc.py not found in Studio_Web_UI.' });
+      resolve({ ok: false, error: 'parse_doc.py not found in Antigravity_IDE/tools.' });
       return;
     }
     execFile(
@@ -101,8 +101,7 @@ function runPythonParseDoc(filePath: string): Promise<{ ok: boolean; text?: stri
           return;
         }
         try {
-          const parsed = JSON.parse(stdout.trim());
-          resolve(parsed);
+          resolve(JSON.parse(stdout.trim()));
         } catch {
           resolve({ ok: false, error: 'Invalid JSON returned by parse_doc.py' });
         }
@@ -129,7 +128,6 @@ export class FsService {
   private watcher: fs.FSWatcher | null = null;
   private watchTimer: NodeJS.Timeout | null = null;
   private onChangeCallback: ((evt: { root: string; filename: string }) => void) | null = null;
-  private undoStack: Array<{ path: string; prev: string | null }> = [];
 
   constructor(sqlite: SqliteService) {
     this.sqlite = sqlite;
@@ -193,8 +191,20 @@ export class FsService {
     return attachments;
   }
 
-  public getRecentWorkspaces(): string[] {
-    return this.sqlite.listRecentWorkspaces();
+  public async exportMarkdown(
+    win: BrowserWindow | null,
+    defaultName: string,
+    content: string
+  ): Promise<{ ok: boolean; path?: string }> {
+    const safeName = defaultName.replace(/[<>:"/\\|?*]+/g, '_').slice(0, 80) || 'conversation';
+    const res = await dialog.showSaveDialog(win ?? (undefined as unknown as BrowserWindow), {
+      title: 'Xuất hội thoại Markdown / Export Markdown',
+      defaultPath: path.join(this.workspaceRoot || path.join(APP_ROOT, 'Projects'), `${safeName}.md`),
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false };
+    fs.writeFileSync(res.filePath, content, 'utf8');
+    return { ok: true, path: res.filePath };
   }
 
   public openWorkspace(dirPath: string): { ok: boolean; root: string; tree: FileNode[]; error?: string } {
@@ -207,7 +217,6 @@ export class FsService {
       return { ok: false, root: this.workspaceRoot, tree: [], error: `Directory not found: ${resolved}` };
     }
     this.workspaceRoot = resolved;
-    this.sqlite.recordRecentWorkspace(resolved);
     this.sqlite.updateSettings({ lastWorkspace: resolved });
     this.startWatcher(resolved);
     return { ok: true, root: resolved, tree: this.buildTree(resolved, 0, 5) };
@@ -275,7 +284,7 @@ export class FsService {
         }, 280);
       });
     } catch {
-      // recursive watch unsupported on some virtual drives; fail gracefully
+      // recursive watch unsupported on some virtual drives
     }
   }
 
@@ -359,7 +368,6 @@ export class FsService {
       };
     }
 
-    // Text / code / svg
     const maxBytes = 2 * 1024 * 1024;
     const rawBuf = fs.readFileSync(resolved);
     const truncated = rawBuf.length > maxBytes;
@@ -392,8 +400,6 @@ export class FsService {
       const before = existed ? fs.readFileSync(resolved, 'utf8') : '';
       fs.mkdirSync(path.dirname(resolved), { recursive: true });
       fs.writeFileSync(resolved, content, 'utf8');
-      this.undoStack.push({ path: resolved, prev: existed ? before : null });
-      if (this.undoStack.length > 50) this.undoStack.shift();
       return { ok: true, beforeContent: before };
     } catch (err) {
       return { ok: false, beforeContent: '', error: (err as Error).message };
@@ -431,38 +437,6 @@ export class FsService {
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       fs.renameSync(src, dst);
       return { ok: true };
-    } catch (err) {
-      return { ok: false, error: (err as Error).message };
-    }
-  }
-
-  public move(sourcePath: string, targetDir: string): { ok: boolean; newPath?: string; error?: string } {
-    try {
-      const src = resolveInWorkspace(this.workspaceRoot, sourcePath);
-      const dir = resolveInWorkspace(this.workspaceRoot, targetDir);
-      const dst = path.join(dir, path.basename(src));
-      if (src.toLowerCase() === dst.toLowerCase()) return { ok: true, newPath: dst };
-      fs.mkdirSync(dir, { recursive: true });
-      fs.renameSync(src, dst);
-      return { ok: true, newPath: dst };
-    } catch (err) {
-      return { ok: false, error: (err as Error).message };
-    }
-  }
-
-  public copy(sourcePath: string, targetDir: string): { ok: boolean; newPath?: string; error?: string } {
-    try {
-      const src = resolveInWorkspace(this.workspaceRoot, sourcePath);
-      const dir = resolveInWorkspace(this.workspaceRoot, targetDir);
-      const base = path.basename(src);
-      let dst = path.join(dir, base);
-      if (fs.existsSync(dst)) {
-        const ext = path.extname(base);
-        const stem = path.basename(base, ext);
-        dst = path.join(dir, `${stem}_copy${ext}`);
-      }
-      fs.cpSync(src, dst, { recursive: true });
-      return { ok: true, newPath: dst };
     } catch (err) {
       return { ok: false, error: (err as Error).message };
     }
@@ -557,40 +531,6 @@ export class FsService {
     return results;
   }
 
-  public replaceAll(
-    query: string,
-    replacement: string,
-    opts?: { isRegex?: boolean; caseSensitive?: boolean }
-  ): { ok: boolean; filesChanged: number; replacements: number } {
-    const matches = this.search(query, opts);
-    const uniqueFiles = Array.from(new Set(matches.map((m) => m.filePath)));
-    const flags = opts?.caseSensitive ? 'g' : 'gi';
-    const re = opts?.isRegex
-      ? new RegExp(query, flags)
-      : new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
-
-    let filesChanged = 0;
-    let replacements = 0;
-    for (const fp of uniqueFiles) {
-      try {
-        const orig = fs.readFileSync(fp, 'utf8');
-        let count = 0;
-        const next = orig.replace(re, (m) => {
-          count++;
-          return replacement.replace(/\$&/g, m);
-        });
-        if (count > 0 && next !== orig) {
-          fs.writeFileSync(fp, next, 'utf8');
-          filesChanged++;
-          replacements += count;
-        }
-      } catch {
-        // skip
-      }
-    }
-    return { ok: true, filesChanged, replacements };
-  }
-
   public async revealInExplorer(targetPath: string): Promise<void> {
     if (fs.existsSync(targetPath)) {
       shell.showItemInFolder(targetPath);
@@ -647,32 +587,9 @@ export class FsService {
     };
   }
 
-  public async gitDiff(filePath?: string): Promise<string> {
-    if (!this.workspaceRoot) return '';
-    const args = filePath ? ['diff', '--', filePath] : ['diff'];
-    const res = await runGit(this.workspaceRoot, args);
-    return res.stdout || res.stderr || '';
-  }
-
-  public async gitStageAll(): Promise<{ ok: boolean; error?: string }> {
-    if (!this.workspaceRoot) return { ok: false, error: 'No workspace open' };
-    const res = await runGit(this.workspaceRoot, ['add', '-A']);
-    return res.code === 0 ? { ok: true } : { ok: false, error: res.stderr };
-  }
-
-  public async gitCommit(message: string): Promise<{ ok: boolean; output?: string; error?: string }> {
-    if (!this.workspaceRoot) return { ok: false, error: 'No workspace open' };
-    if (!message.trim()) return { ok: false, error: 'Commit message is empty' };
-    const res = await runGit(this.workspaceRoot, ['commit', '-m', message.trim()]);
-    return res.code === 0
-      ? { ok: true, output: res.stdout || res.stderr }
-      : { ok: false, error: res.stderr || res.stdout };
-  }
-
   public async gitPush(): Promise<{ ok: boolean; output?: string; error?: string }> {
     if (!this.workspaceRoot) return { ok: false, error: 'No workspace open' };
     const res = await runGit(this.workspaceRoot, ['push']);
-    // git push writes progress info to stderr even on success
     return res.code === 0
       ? { ok: true, output: (res.stdout + '\n' + res.stderr).trim() }
       : { ok: false, error: (res.stderr || res.stdout).trim() };
@@ -789,7 +706,6 @@ export class FsService {
       return { isRepo: true, branch: status.branch, files, totalAdditions, totalDeletions };
     }
 
-    // Parse raw porcelain to handle files with both staged and unstaged changes
     const rawSt = await runGit(this.workspaceRoot, ['status', '--porcelain']);
     for (const line of rawSt.stdout.split(/\r?\n/)) {
       if (line.length < 4) continue;
@@ -798,7 +714,6 @@ export class FsService {
       const relPath = line.slice(3).trim();
       if (!relPath) continue;
 
-      // Untracked file
       if (x === '?' && y === '?') {
         let content = '';
         try {

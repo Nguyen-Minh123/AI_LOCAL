@@ -1,6 +1,6 @@
 # MinhPhe studio — Trạm AI Cá Nhân & Bản Sao Google Antigravity App (100% Portable trên ổ D:)
 
-Ứng dụng desktop AI Agentic lấy cảm hứng từ **Google Antigravity App**, chạy **miễn phí & hoàn toàn Offline** (không cần Wi-Fi, không đụng tới ổ `C:` hệ thống). Tích hợp **9 mô hình AI cục bộ tối ưu cho RTX 5060**, tạo ảnh **DreamShaper 8 (Vulkan)**, đọc phân tích tài liệu lớn (PDF, Word, Excel, PowerPoint, ZIP, code, ảnh Vision OCR) và hỗ trợ thêm API ngoài (Gemini, Claude, OpenAI).
+Ứng dụng desktop AI Agentic lấy cảm hứng từ **Google Antigravity App**, thiết kế **hai tông màu Trắng – Đen (Monochrome) mượt mà** (riêng mã nguồn trong khung code và trình soạn thảo Monaco giữ nguyên tô màu cú pháp đa sắc). Chạy **miễn phí & hoàn toàn Offline** (không cần Wi-Fi, không đụng tới ổ `C:` hệ thống), tích hợp **9 mô hình AI cục bộ tối ưu cho RTX 5060**, tạo ảnh **DreamShaper 8 (Vulkan)**, đọc phân tích tài liệu lớn (PDF, Word, Excel, PowerPoint, ZIP, ảnh Vision OCR) và hỗ trợ thêm API ngoài (Gemini, Claude, OpenAI).
 
 > **Ảnh mẫu tạo hoàn toàn Offline trên RTX 5060 bằng DreamShaper 8:**
 >
@@ -8,7 +8,7 @@
 
 ---
 
-## 📂 Cấu Trúc Thư Mục (Đã Tối Giản Gọn Sạch)
+## 📂 Cấu Trúc Thư Mục (Tối Giản Gọn Sạch)
 
 ```text
 D:\AI_Models\
@@ -31,53 +31,63 @@ D:\AI_Models\
 
 ---
 
-## ▶️ Cách Mở & Sử Dụng Nhanh
+## ▶️ Cách Mở & Sử Dụng Hàng Ngày
 
-### 1. Mở ứng dụng
-- Nhấp đúp **`MinhPhe_Studio.exe`** (có thể chuột phải → **Pin to taskbar** để ghim lên thanh tác vụ).
-- Khi đóng cửa sổ ứng dụng, hệ thống **tự động giải phóng tiến trình AI/VRAM**. Nếu cần tắt cưỡng bức mọi tiến trình AI ngầm, chạy **`TAT_TAT_CA_AI.bat`**.
+### 1. Mở ứng dụng & Chuyển giao diện Trắng / Đen
+- Nhấp đúp **`MinhPhe_Studio.exe`** (chuột phải → **Pin to taskbar** để ghim lên thanh tác vụ).
+- Góc dưới thanh bên trái: nhấn biểu tượng Mặt trăng / Mặt trời để chuyển mượt giữa **Monochrome Dark (`#050506`)** và **Monochrome Light (`#FFFFFF`)**; nhấn **`VI` / `EN`** để đổi ngôn ngữ; nhấn chỉ số VRAM để giải phóng bộ nhớ GPU tức thì.
+- Khi đóng ứng dụng, hệ thống **tự động giải phóng tiến trình AI/VRAM**.
 
-### 2. Quản lý Dự án (`Projects`) & Nhiều cuộc hội thoại
-- Nhấn biểu tượng `⚙/⫶` cạnh mục **`Projects`** (thanh bên trái) để mở thư mục thật trên máy bằng Windows Explorer.
+### 2. Quản lý Dự án (`Projects`) & Hội thoại chuyên sâu
+- Nhấn biểu tượng cạnh mục **`Projects`** để mở thư mục thật trên máy bằng Windows Explorer, hoặc gõ vào ô **Lọc dự án / hội thoại** ngay phía trên để tìm tức thì.
 - Mỗi dự án hiển thị **dạng cây mở rộng** chứa **nhiều cuộc hội thoại riêng biệt**:
-  - Di chuột vào **tên dự án** → nhấn **`+`** để tạo hội thoại mới trong dự án đó, hoặc **`⋯`** để đặt quyền riêng (`Inherit Global`, `Request Review`, `Auto`, **`Turbo`**), mở **Files**, mở Windows Explorer hoặc gỡ dự án khỏi danh sách.
-  - Di chuột vào **từng cuộc hội thoại** → nhấn trực tiếp nút **Ghim (`Pin`)** (luôn xếp lên đầu), **Xóa (`Trash`)** hoặc **`⋯`** (**Đổi tên**, **Fork**, **Chia đôi phải**).
-- Nhấn biểu tượng Mặt trời / Mặt trăng ở góc dưới trái để đổi giữa **Dark (`#09090B`)** và **Light (`#FFFFFF`)**; nhấn **`VI` / `EN`** để đổi ngôn ngữ.
+  - Di chuột vào **tên dự án** → nhấn **`+`** tạo hội thoại mới, hoặc **`⋯`** để đặt quyền riêng (`Inherit Global`, `Request Review`, `Auto`, **`Turbo`**), mở **Files**, mở Windows Explorer hoặc gỡ dự án.
+  - Di chuột vào **cuộc hội thoại** → **Ghim (`Pin`)** lên đầu, **Xóa (`Trash`)**, hoặc **`⋯`** (**Đổi tên**, **Fork**, **Chia đôi sang phải**).
+- **Thao tác trực tiếp trên từng tin nhắn**:
+  - Di chuột vào tin nhắn của bạn → **Sao chép** hoặc **Sửa & gửi lại (`Edit & Resend`)** từ lượt đó.
+  - Dưới câu trả lời của AI → **Sao chép Markdown**, **Chạy lại (`Retry`)**, **Trích dẫn (`Quote`)**, hoặc **Fork** nhánh hội thoại.
+  - Bôi đen bất kỳ đoạn văn bản/tài liệu nào rồi nhấn **`Ctrl + L`** để trích dẫn thẳng vào ô nhập chat.
+  - Trên mỗi khung code đa sắc: nhấn **`Copy`**, **`Editor`** (mở trong Monaco), **`Save`** (lưu thẳng thành tệp trong dự án), **`Preview`** (xem trực tiếp HTML/SVG trong Browser) hoặc **`Run`** (chạy lệnh trong Terminal).
 
-### 3. Chế độ quyền `Turbo` (Chạy không giới hạn)
-Ở góc dưới bên phải ô chat (hoặc trong menu **`⋯`** của từng dự án / **Settings → Permissions**), chọn preset phù hợp:
-- **`Request Review`**: Hỏi duyệt trước khi chạy lệnh Terminal hoặc xóa tệp.
-- **`Auto`**: Tự chạy thao tác an toàn, chỉ hỏi với lệnh nguy hiểm.
-- **`Turbo`**: *Run all commands without restrictions.* — Thực thi mọi lệnh và thao tác tệp ngay lập tức không hỏi duyệt, timeout Terminal `120s`, cho phép đọc/ghi ngoài thư mục dự án (vẫn bảo vệ an toàn cho `C:\Windows`, `C:\Program Files*` và các thư mục lõi `Runtime`, `Kho_Du_Lieu_Models`, `System`).
-- **`Plan Only`**: Chỉ lập **Implementation Plan** mà không chỉnh sửa tệp trực tiếp.
+### 3. Lệnh nhanh Slash (`/`) & Đính kèm ngữ cảnh (`@`)
+- Gõ **`@`** để đính kèm trực tiếp tệp trong dự án (hệ thống tự động đọc & nạp nội dung tệp được `@mention` vào ngữ cảnh cho AI) hoặc tham chiếu hội thoại trước.
+- Gõ **`/`** để gọi nhanh các chế độ chuẩn Antigravity:
+  - `/plan` — Lập **Implementation Plan** trước khi sửa tệp.
+  - `/goal` — Chế độ tự hành bền bỉ (tối đa 20 bước), tự viết code, chạy kiểm thử và xác minh kết quả.
+  - `/compact` — Tóm gọn lịch sử hội thoại dài để giải phóng bộ nhớ ngữ cảnh.
+  - `/clear` — Làm sạch tin nhắn trong hội thoại hiện tại.
+  - `/export` — Xuất toàn bộ cuộc hội thoại ra tệp Markdown (`.md`).
+  - `/review`, `/browser`, `/terminal`, `/automation`, `/image`, `/fork`.
 
-### 4. Model **`Auto (Multi-Model)`** — Tự động chọn & kết hợp nhiều model song song
-Mặc định ở đầu danh sách chọn model là **`✨ Auto (Multi-Model)`**:
-- **Phân tích thư mục / tài liệu đa phương thức**: Tự tách **Map-Reduce theo từng tệp** chạy song song (`OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_LOADED_MODELS=2`, `num_ctx=16384` kèm tự động mở rộng `32K` / nén ngữ cảnh chống lỗi tràn context `HTTP 400`):
-  - **Qwen 3.5 Vision (`qwen3.5:4b`)** đọc & OCR toàn bộ hình ảnh.
-  - **Gemma 4 E4B (`gemma4:e4b`)** & **Coder 7B** phân tích từng tệp PDF, Word, Excel (tự tóm tắt thông minh các file `.xlsx` nhiều MB theo header + đầu/giữa/cuối), PowerPoint, Markdown, CSV.
-  - **Bộ tổng hợp (Synthesizer)** gom tất cả kết quả lại thành 1 báo cáo thống nhất.
-- **Xây dựng dự án phức tạp**: Chạy song song **DeepSeek-R1 8B** (kiến trúc/kế hoạch) + **Web/App 16K hoặc Game 2D/3D 16K** (spec giao diện/gameplay), rồi bàn giao cho Lead Builder gọi tool tạo file thật.
-- **Tác vụ đơn lẻ**: Tự định tuyến thẳng sang đúng model chuyên biệt để phản hồi nhanh nhất.
+### 4. Chế độ quyền `Turbo` & Điều phối đa mô hình `Auto (Multi-Model)`
+- **Quyền thực thi** (góc dưới phải ô chat):
+  - **`Request Review`**: Hỏi duyệt trước khi chạy lệnh Terminal hoặc xóa tệp.
+  - **`Auto`**: Tự chạy thao tác an toàn, chỉ hỏi với lệnh nguy hiểm.
+  - **`Turbo`**: *Run all commands without restrictions.* — Thực thi mọi lệnh và thao tác tệp ngay không hỏi duyệt, timeout Terminal `120s`, mở rộng truy cập ngoài dự án (vẫn bảo vệ `C:\Windows`, `C:\Program Files*` và `Runtime`, `Kho_Du_Lieu_Models`, `System`).
+  - **`Plan Only`**: Chỉ lập kế hoạch, không chỉnh sửa tệp trực tiếp.
+- **`✨ Auto (Multi-Model)`** (mặc định đầu danh sách model):
+  - Tự phân tích yêu cầu để chạy song song nhiều model chuyên biệt (**Qwen 3.5 Vision** đọc ảnh OCR + **Gemma 4 E4B / Coder 7B** tách Map-Reduce đọc từng tệp PDF, Word, Excel lớn nhiều MB, PowerPoint + **DeepSeek-R1 8B / Web 16K / Game 16K** thiết kế kiến trúc & xây dựng dự án), hiển thị huy hiệu model phối hợp và danh sách tiến độ **`Task Progress`** theo thời gian thực.
 
-### 5. Đọc tài liệu lớn & Side Panel đa tab
-- **`Overview` (`Ctrl+Alt+O`)**: Truy cập nhanh `Review`, `Files`, `Terminal`, `Browser`, `Plugins`, `Subagents`, `Artifacts`.
-- **`Side Panel` (`Ctrl+Shift+B`, phóng to `Ctrl+Shift+M`, tab mới `Ctrl+T`)**:
-  - **`Review`**: Xem diff Git xanh/đỏ theo dòng, Stage/Unstage/Discard, **bình luận trực tiếp từng dòng** đính kèm vào chat, và **`Commit / Amend / Push`**.
-  - **`Files`**: Mở/sửa code bằng **Monaco Editor offline**, xem **PDF/DOCX/XLSX/PPTX** (`Quote` gửi vào chat) và ảnh kèm nút **Vision OCR**.
-  - **`Terminal`**: PowerShell / CMD đa phiên thực tế (`@xterm/xterm`).
-  - **`Browser`**: Trình duyệt tích hợp `<webview>` + Preview Server `127.0.0.1:3099`, chụp ảnh màn hình thành Artifact và **AI Inspect**.
-- **Automations**: Lập lịch chạy prompt định kỳ ngay trên máy.
-- **Plugins & Skills**: Bật/tắt `Skills`, chỉnh `Rules`, tạo ảnh **DreamShaper 8 Offline (Vulkan)** và xem đường dẫn `cau_hinh_vscode_continue.json` cho VS Code Continue.
+### 5. Side Panel đa năng & Khung chat nổi khi phóng to
+- **`Overview` (`Ctrl + Alt + O`)**: Mở nhanh `Review`, `Files`, `Terminal`, `Browser`, `Plugins`, `Subagents`, `Artifacts`.
+- **`Side Panel` (`Ctrl + Shift + B`, phóng to toàn màn hình `Ctrl + Shift + M`)**:
+  - Khi phóng to toàn màn hình, thanh **khung chat nổi mini** xuất hiện ở đáy giúp bạn ra lệnh tiếp cho Agent ngay khi đang xem Browser, Review diff hoặc sửa code.
+  - **`Review`**: Xem diff Git theo dòng, Stage/Unstage/Discard, **bình luận từng dòng** đính vào chat, và **`Commit / Amend / Push`**.
+  - **`Files`**: Tạo tệp/thư mục mới, xóa tệp, sửa code bằng **Monaco Editor offline** (`Ctrl + S` lưu nhanh), đọc **PDF/DOCX/XLSX/PPTX** (`Quote`) và xem ảnh kèm **Vision OCR**.
+  - **`Terminal`**: PowerShell / CMD đa phiên kèm thanh **Quick Scripts** (`package.json`, `main.py`, `index.html`) và các cổng **`localhost`** đang mở để bấm xem ngay trên Browser.
+  - **`Browser`**: Trình duyệt tích hợp `<webview>` + Preview Server `127.0.0.1:3099`, chụp ảnh màn hình thành Artifact và **AI Inspect UI**.
 
 ### 6. Phím tắt chính
 | Phím tắt | Chức năng |
 | :--- | :--- |
 | `Ctrl + K` / `Ctrl + P` | Tìm kiếm hợp nhất (hội thoại, tệp, dự án, lệnh) |
+| `Ctrl + N` | Tạo cuộc trò chuyện mới |
+| `Ctrl + L` | Trích dẫn đoạn văn bản đang bôi đen vào ô chat |
+| `Ctrl + S` | Lưu nhanh tệp đang mở trong tab `Files` |
 | `Ctrl + B` | Ẩn/Hiện thanh bên trái |
 | `Ctrl + Alt + O` | Ẩn/Hiện bảng **Overview** |
 | `Ctrl + Shift + B` | Ẩn/Hiện **Side Panel** |
-| `Ctrl + Shift + M` | Phóng to / Thu nhỏ **Side Panel** |
+| `Ctrl + Shift + M` | Phóng to / Thu nhỏ **Side Panel** (kèm khung chat nổi) |
 | `Ctrl + T` / `Ctrl + J` | Mở Tab mới / Mở Terminal |
 
 ---
@@ -93,12 +103,12 @@ Mặc định ở đầu danh sách chọn model là **`✨ Auto (Multi-Model)`*
 | `qwen2.5-coder:14b` | Kiến trúc dự án lớn & refactor sâu |
 | `qwen2.5-coder:1.5b` | Phản hồi siêu nhanh / Autocomplete VS Code |
 | `deepseek-r1:8b` | Phân tích, suy luận sâu, debug lỗi khó |
-| `qwen3.5:4b` | **Vision Multimodal**: đọc ảnh UI, báo lỗi, CCCD/hóa đơn, OCR |
+| `qwen3.5:4b` | **Vision Multimodal**: đọc ảnh UI, báo lỗi, tài liệu scan, OCR |
 | `gemma4:e4b` | Trợ lý đa năng tiếng Việt, tóm tắt tài liệu |
 | `nomic-embed-text` | Embedding tìm kiếm codebase cho VS Code Continue |
 | `DreamShaper 8` | Tạo ảnh Offline 2D/3D Asset bằng Vulkan GPU |
 
-Ngoài 9 model Offline, bạn có thể vào **Settings → Models & API Keys** để thêm **Google Gemini, Anthropic Claude, OpenAI hoặc OpenAI-Compatible** (API Key được mã hóa an toàn bằng **Windows DPAPI** lưu cục bộ trong SQLite).
+Ngoài 9 model Offline, vào **Settings → Models & API Keys** để kết nối thêm **Google Gemini, Anthropic Claude, OpenAI hoặc OpenAI-Compatible** (API Key mã hóa bằng **Windows DPAPI** lưu cục bộ trong SQLite trên ổ `D:`).
 
 ---
 

@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron';
+import path from 'path';
 import {
   AgentMode,
   AppSettings,
@@ -10,7 +11,6 @@ import {
   ProjectRecord,
   ProviderId,
 } from '../../shared/types';
-import path from 'path';
 import { assertString } from '../security/workspaceGuard';
 import { CredentialStore } from '../security/credentialStore';
 import { SqliteService } from '../services/db/sqliteService';
@@ -18,7 +18,6 @@ import { FsService } from '../services/filesystem/fsService';
 import { TerminalService } from '../services/terminal/terminalService';
 import { BrowserService } from '../services/browser/browserService';
 import { ProviderRouter } from '../services/ai/providerRouter';
-import { ToolExecutor } from '../services/agents/toolExecutor';
 import { AgentOrchestrator } from '../services/agents/agentOrchestrator';
 import { AutomationService } from '../services/automations/automationService';
 
@@ -30,7 +29,6 @@ export interface IpcDeps {
   terminalService: TerminalService;
   browserService: BrowserService;
   providerRouter: ProviderRouter;
-  toolExecutor: ToolExecutor;
   orchestrator: AgentOrchestrator;
   automationService: AutomationService;
 }
@@ -44,7 +42,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     terminalService,
     browserService,
     providerRouter,
-    toolExecutor,
     orchestrator,
     automationService,
   } = deps;
@@ -56,22 +53,20 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
   };
 
-  // Wire event pushers from backend services to renderer
   fsService.setOnChange((evt) => send('fs:changed', evt));
   terminalService.setListeners(
     (payload) => send('terminal:data', payload),
     (payload) => send('terminal:exit', payload)
   );
   browserService.setOnArtifactCreated((art) => send('artifact:created', art));
-  toolExecutor.setOnLocksChanged((locks) => send('agent:locksChanged', locks));
   orchestrator.setListeners({
     onAgentUpdated: (agent) => send('agent:updated', agent),
     onAgentDeleted: (agentId) => send('agent:deleted', agentId),
-    onLog: (entry) => send('agent:log', entry),
     onArtifactCreated: (art) => send('artifact:created', art),
     onOpenBrowser: (url, agentId) => send('browser:openUrl', { url, agentId }),
     onRequestScreenshot: (payload) => send('browser:requestScreenshot', payload),
   });
+  automationService.setOnUpdated((rec) => send('automation:updated', rec));
 
   // Window controls
   ipcMain.handle('window:minimize', () => getMainWindow()?.minimize());
@@ -96,7 +91,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   // Filesystem & Workspace
   ipcMain.handle('fs:pickFolder', () => fsService.pickFolder(getMainWindow()));
   ipcMain.handle('fs:pickFiles', () => fsService.pickFiles(getMainWindow()));
-  ipcMain.handle('fs:getRecentWorkspaces', () => fsService.getRecentWorkspaces());
   ipcMain.handle('fs:openWorkspace', (_e, dirPath: string) => fsService.openWorkspace(assertString(dirPath, 'dirPath', 2048)));
   ipcMain.handle('fs:getTree', (_e, dirPath?: string) => fsService.getTree(dirPath));
   ipcMain.handle('fs:readFile', (_e, filePath: string) => fsService.readFile(assertString(filePath, 'filePath', 2048)));
@@ -111,23 +105,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.handle('fs:rename', (_e, oldPath: string, newPath: string) =>
     fsService.rename(assertString(oldPath, 'oldPath', 2048), assertString(newPath, 'newPath', 2048))
   );
-  ipcMain.handle('fs:move', (_e, sourcePath: string, targetDir: string) =>
-    fsService.move(assertString(sourcePath, 'sourcePath', 2048), assertString(targetDir, 'targetDir', 2048))
-  );
-  ipcMain.handle('fs:copy', (_e, sourcePath: string, targetDir: string) =>
-    fsService.copy(assertString(sourcePath, 'sourcePath', 2048), assertString(targetDir, 'targetDir', 2048))
-  );
   ipcMain.handle('fs:delete', (_e, targetPath: string) => {
     const res = fsService.delete(assertString(targetPath, 'targetPath', 2048));
     return { ok: res.ok, error: res.error };
   });
   ipcMain.handle('fs:search', (_e, query: string, opts?: { isRegex?: boolean; caseSensitive?: boolean }) =>
     fsService.search(assertString(query, 'query', 512), opts)
-  );
-  ipcMain.handle(
-    'fs:replaceAll',
-    (_e, query: string, replacement: string, opts?: { isRegex?: boolean; caseSensitive?: boolean }) =>
-      fsService.replaceAll(assertString(query, 'query', 512), assertString(replacement, 'replacement', 512), opts)
   );
   ipcMain.handle('fs:analyzeImageOcr', (_e, filePath: string, prompt?: string) =>
     providerRouter.analyzeImageOcr(assertString(filePath, 'filePath', 2048), prompt)
@@ -136,8 +119,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     fsService.revealInExplorer(assertString(targetPath, 'targetPath', 2048))
   );
   ipcMain.handle('fs:detectScripts', () => fsService.detectScripts());
-
-  automationService.setOnUpdated((rec) => send('automation:updated', rec));
+  ipcMain.handle('fs:exportMarkdown', (_e, defaultName: string, content: string) =>
+    fsService.exportMarkdown(getMainWindow(), assertString(defaultName, 'defaultName', 256), assertString(content, 'content', 5_000_000))
+  );
 
   // Projects
   ipcMain.handle('project:list', () => sqlite.listProjects());
@@ -172,15 +156,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   // Git
   ipcMain.handle('git:status', () => fsService.gitStatus());
-  ipcMain.handle('git:diff', (_e, filePath?: string) => fsService.gitDiff(filePath));
   ipcMain.handle('git:detailedDiff', (_e, mode?: 'uncommitted' | 'branch') => fsService.gitDetailedDiff(mode || 'uncommitted'));
-  ipcMain.handle('git:stageAll', () => fsService.gitStageAll());
   ipcMain.handle('git:stageFile', (_e, relPath: string) => fsService.gitStageFile(assertString(relPath, 'relPath', 1024)));
   ipcMain.handle('git:unstageFile', (_e, relPath: string) => fsService.gitUnstageFile(assertString(relPath, 'relPath', 1024)));
   ipcMain.handle('git:discardFile', (_e, relPath: string, status?: string) =>
     fsService.gitDiscardFile(assertString(relPath, 'relPath', 1024), status)
   );
-  ipcMain.handle('git:commit', (_e, message: string) => fsService.gitCommit(assertString(message, 'message', 1024)));
   ipcMain.handle('git:commitWithOptions', (_e, message: string, opts?: { amend?: boolean; includeUnstaged?: boolean }) =>
     fsService.gitCommitWithOptions(assertString(message || '', 'message', 2048), opts)
   );
@@ -217,7 +198,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.handle('ai:generateImage', (_e, req: ImageGenRequest) => providerRouter.generateImage(req));
   ipcMain.handle('ai:exportContinueConfig', () => providerRouter.exportContinueConfig());
 
-  // Multi-Agent Manager
+  // Conversations & Multi-Agent Manager
   ipcMain.handle('agent:list', () => orchestrator.listAgents());
   ipcMain.handle(
     'agent:create',
@@ -246,8 +227,31 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         model?: string;
         mode?: AgentMode;
         executionPolicy?: ExecutionPolicy;
+        goalMode?: boolean;
       }
     ) => orchestrator.sendMessage(assertString(agentId, 'agentId', 128), assertString(content, 'content', 100_000), opts)
+  );
+  ipcMain.handle(
+    'agent:editAndResend',
+    (
+      _e,
+      agentId: string,
+      messageId: string,
+      newContent: string,
+      opts?: { provider?: ProviderId; model?: string; executionPolicy?: ExecutionPolicy }
+    ) =>
+      orchestrator.editAndResend(
+        assertString(agentId, 'agentId', 128),
+        assertString(messageId, 'messageId', 128),
+        assertString(newContent, 'newContent', 100_000),
+        opts
+      )
+  );
+  ipcMain.handle('agent:compact', (_e, agentId: string) =>
+    orchestrator.compactConversation(assertString(agentId, 'agentId', 128))
+  );
+  ipcMain.handle('agent:clearMessages', (_e, agentId: string) =>
+    orchestrator.clearMessages(assertString(agentId, 'agentId', 128))
   );
   ipcMain.handle('agent:fork', (_e, agentId: string, upToMessageIndex?: number) =>
     orchestrator.forkConversation(assertString(agentId, 'agentId', 128), upToMessageIndex)
@@ -265,25 +269,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.handle('agent:resolveApproval', (_e, approvalId: string, approved: boolean) =>
     orchestrator.resolveApproval(assertString(approvalId, 'approvalId', 128), Boolean(approved))
   );
-  ipcMain.handle('agent:applyDiffDecision', (_e, diffId: string, decision: 'approve' | 'revert') =>
-    orchestrator.applyDiffDecision(assertString(diffId, 'diffId', 128), decision)
-  );
-  ipcMain.handle('agent:getLocks', () => toolExecutor.getLocks());
-  ipcMain.handle('agent:getLogs', (_e, agentId?: string) => sqlite.listLogs(agentId));
 
   // Artifacts
   ipcMain.handle('artifact:list', (_e, workspaceRoot?: string) => sqlite.listArtifacts(workspaceRoot));
-  ipcMain.handle('artifact:updateStatus', (_e, id: string, status: ArtifactRecord['status']) => {
-    const existing = sqlite.getArtifact(assertString(id, 'id', 128));
-    if (!existing) return null;
-    const updated: ArtifactRecord = { ...existing, status };
-    sqlite.upsertArtifact(updated);
-    return updated;
-  });
   ipcMain.handle('artifact:delete', (_e, id: string) => sqlite.deleteArtifact(assertString(id, 'id', 128)));
 
   // Integrated Browser
-  ipcMain.handle('browser:getPreviewUrl', () => browserService.getPreviewUrl());
   ipcMain.handle('browser:captureScreenshot', (_e, webContentsId: number, label?: string, agentId?: string) =>
     browserService.captureScreenshot(Number(webContentsId), label, agentId)
   );

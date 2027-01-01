@@ -9,10 +9,9 @@ import {
   Info,
   Zap,
   ArrowUp,
+  ArrowDown,
   Square,
   Copy,
-  ThumbsUp,
-  ThumbsDown,
   GitFork,
   FileText,
   BookOpen,
@@ -29,6 +28,12 @@ import {
   Sparkles,
   CheckCircle2,
   MessageSquare,
+  Edit3,
+  RotateCcw,
+  Pause,
+  Play,
+  Circle,
+  Quote,
 } from 'lucide-react';
 import {
   AgentRecord,
@@ -41,39 +46,40 @@ import {
   ModelInfo,
   ProviderId,
 } from '@shared/types';
-import { basename } from '../../stores/ideStore';
+import { basename } from '../../utils/paths';
+import { MarkdownView } from './MarkdownView';
 
 const SLASH_COMMANDS = [
   { cmd: '/plan', descVi: 'Lập kế hoạch triển khai chi tiết trước khi sửa code', descEn: 'Create an implementation plan before editing' },
+  { cmd: '/goal', descVi: 'Tự hành bền bỉ (tối đa 20 bước) & tự kiểm thử đến khi hoàn tất', descEn: 'Persistent autonomous execution with verification' },
+  { cmd: '/compact', descVi: 'Tóm gọn lịch sử hội thoại dài để giải phóng bộ nhớ ngữ cảnh', descEn: 'Summarize older messages to free context window' },
+  { cmd: '/clear', descVi: 'Xóa sạch tin nhắn trong cuộc hội thoại hiện tại', descEn: 'Clear messages in current conversation' },
   { cmd: '/review', descVi: 'Mở bảng Review xem diff Git hiện tại', descEn: 'Open Review pane for Git diffs' },
   { cmd: '/browser', descVi: 'Mở trình duyệt tích hợp kiểm tra web/app', descEn: 'Open built-in browser to inspect app' },
-  { cmd: '/subagent', descVi: 'Giao subagent nghiên cứu độc lập', descEn: 'Delegate research to a subagent' },
+  { cmd: '/terminal', descVi: 'Mở Terminal PowerShell / CMD tích hợp', descEn: 'Open integrated PowerShell / CMD terminal' },
   { cmd: '/automation', descVi: 'Mở trang tạo lịch chạy tự động', descEn: 'Open Automations scheduler' },
   { cmd: '/fork', descVi: 'Nhân bản cuộc trò chuyện hiện tại', descEn: 'Fork current conversation' },
+  { cmd: '/export', descVi: 'Xuất hội thoại hiện tại ra file Markdown (.md)', descEn: 'Export conversation to Markdown (.md)' },
   { cmd: '/image', descVi: 'Mở xưởng tạo ảnh offline DreamShaper 8', descEn: 'Open DreamShaper 8 image generator' },
 ];
 
-const POLICY_LABELS: Record<ExecutionPolicy, { vi: string; en: string; descVi: string; descEn: string }> = {
+const POLICY_LABELS: Record<ExecutionPolicy, { en: string; descVi: string; descEn: string }> = {
   'request-review': {
-    vi: 'Request Review',
     en: 'Request Review',
     descVi: 'Hỏi duyệt trước khi chạy lệnh hoặc xóa file',
     descEn: 'Ask before risky terminal commands or deletes',
   },
   auto: {
-    vi: 'Auto',
     en: 'Auto',
     descVi: 'Tự chạy lệnh an toàn, chỉ hỏi với thao tác nguy hiểm',
     descEn: 'Auto-run safe steps, pause on destructive actions',
   },
   turbo: {
-    vi: 'Turbo',
     en: 'Turbo',
     descVi: 'Chạy mọi lệnh không có hạn chế.',
     descEn: 'Run all commands without restrictions.',
   },
   'plan-only': {
-    vi: 'Plan Only',
     en: 'Plan Only',
     descVi: 'Chỉ lập kế hoạch, không sửa tệp trực tiếp',
     descEn: 'Draft Implementation Plan without editing files',
@@ -124,67 +130,9 @@ function flattenFiles(nodes: FileNode[], out: FileNode[] = []): FileNode[] {
   return out;
 }
 
-function renderFormattedText(
-  text: string,
-  onOpenCodeInSidePanel: (code: string, lang: string) => void
-): React.ReactNode {
-  const parts = text.split(/(```[\s\S]*?```)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('```') && part.endsWith('```')) {
-      const inner = part.slice(3, -3);
-      const nl = inner.indexOf('\n');
-      const lang = nl !== -1 ? inner.slice(0, nl).trim() || 'text' : 'text';
-      const code = nl !== -1 ? inner.slice(nl + 1) : inner;
-      return (
-        <div key={idx} className="my-2.5 rounded-xl border border-ide-border bg-ide-bg overflow-hidden">
-          <div className="px-3 py-1.5 bg-ide-panel/80 border-b border-ide-border flex items-center justify-between text-[11px] text-ide-muted">
-            <span className="font-mono uppercase">{lang}</span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => onOpenCodeInSidePanel(code, lang)}
-                className="hover:text-ide-accent transition-colors"
-              >
-                Open
-              </button>
-              <button
-                onClick={() => navigator.clipboard?.writeText(code)}
-                className="flex items-center gap-1 hover:text-ide-text transition-colors"
-              >
-                <Copy className="w-3 h-3" /> Copy
-              </button>
-            </div>
-          </div>
-          <pre className="p-3 overflow-x-auto text-[12.5px] font-mono leading-relaxed text-[#E6E6E6] selectable">
-            {code}
-          </pre>
-        </div>
-      );
-    }
-
-    // Inline code formatting
-    const inlineParts = part.split(/(`[^`\n]+`)/g);
-    return (
-      <span key={idx} className="whitespace-pre-wrap">
-        {inlineParts.map((ip, j) => {
-          if (ip.startsWith('`') && ip.endsWith('`') && ip.length >= 2) {
-            return (
-              <code
-                key={j}
-                className="px-1.5 py-0.5 mx-0.5 rounded bg-ide-panel border border-ide-border font-mono text-[12px] text-ide-accent"
-              >
-                {ip.slice(1, -1)}
-              </code>
-            );
-          }
-          return <React.Fragment key={j}>{ip}</React.Fragment>;
-        })}
-      </span>
-    );
-  });
-}
-
 interface ChatCanvasProps {
   conversation: AgentRecord | null;
+  conversations: AgentRecord[];
   artifacts: ArtifactRecord[];
   models: ModelInfo[];
   workspaceRoot: string;
@@ -200,21 +148,34 @@ interface ChatCanvasProps {
       provider: ProviderId;
       model: string;
       executionPolicy: ExecutionPolicy;
+      goalMode?: boolean;
     }
   ) => void;
+  onEditAndResend: (
+    messageId: string,
+    newContent: string,
+    opts: { provider: ProviderId; model: string; executionPolicy: ExecutionPolicy }
+  ) => void;
+  onCompact: () => void;
+  onClearMessages: () => void;
+  onExportMarkdown: () => void;
+  onPause: () => void;
+  onResume: () => void;
   onStop: () => void;
   onResolveApproval: (approvalId: string, approved: boolean) => void;
   onOpenArtifact: (art: ArtifactRecord) => void;
   onProceedPlan: (art: ArtifactRecord) => void;
   onOpenReview: () => void;
   onOpenFiles: () => void;
-  onOpenTerminal: () => void;
-  onOpenBrowser: () => void;
+  onOpenTerminal: (initialCmd?: string) => void;
+  onOpenBrowser: (url?: string) => void;
   onOpenAutomations: () => void;
   onOpenPlugins: () => void;
   onPickFolder: () => void;
   onForkAt: (msgIdx: number) => void;
   onOpenCodeSnippet: (code: string, lang: string) => void;
+  onSaveCodeToFile: (code: string, lang: string) => void;
+  onPreviewHtmlSnippet: (html: string) => void;
   defaultProvider: ProviderId;
   defaultModel: string;
   defaultPolicy: ExecutionPolicy;
@@ -225,6 +186,7 @@ interface ChatCanvasProps {
 
 export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   conversation,
+  conversations,
   artifacts,
   models,
   workspaceRoot,
@@ -234,12 +196,17 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   reviewComments,
   onClearReviewComment,
   onSendMessage,
+  onEditAndResend,
+  onCompact,
+  onClearMessages,
+  onExportMarkdown,
+  onPause,
+  onResume,
   onStop,
   onResolveApproval,
   onOpenArtifact,
   onProceedPlan,
   onOpenReview,
-  onOpenFiles,
   onOpenTerminal,
   onOpenBrowser,
   onOpenAutomations,
@@ -247,6 +214,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onPickFolder,
   onForkAt,
   onOpenCodeSnippet,
+  onSaveCodeToFile,
+  onPreviewHtmlSnippet,
   defaultProvider,
   defaultModel,
   defaultPolicy,
@@ -264,9 +233,14 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [policyMenuOpen, setPolicyMenuOpen] = useState(false);
   const [expandedWorked, setExpandedWorked] = useState<Set<string>>(new Set());
+  const [stepsExpanded, setStepsExpanded] = useState(true);
   const [slashIdx, setSlashIdx] = useState(0);
   const [mentionIdx, setMentionIdx] = useState(0);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState('');
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -276,6 +250,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
       setProvider(conversation.provider);
       setModel(conversation.model);
       setPolicy(normalizePolicy(conversation.executionPolicy || defaultPolicy));
+      setEditingMsgId(null);
     }
   }, [conversation?.id, defaultPolicy]);
 
@@ -287,16 +262,48 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     }
   }, [draftInjection, onClearDraftInjection]);
 
+  // Smooth auto-resize textarea
   useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(168, Math.max(24, el.scrollHeight))}px`;
+  }, [input]);
+
+  const scrollToBottom = () => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
   }, [conversation?.messages.length, conversation?.state]);
+
+  // Global Ctrl+L to quote any selected text into composer
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+        const sel = window.getSelection()?.toString().trim();
+        if (sel) {
+          e.preventDefault();
+          const quoted = sel
+            .split('\n')
+            .map((l) => `> ${l}`)
+            .join('\n');
+          setInput((prev) => (prev ? `${prev}\n\n${quoted}\n` : `${quoted}\n`));
+          textareaRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const busy = Boolean(
     conversation &&
-      ['working', 'planning', 'running_tools', 'waiting_approval', 'reviewing'].includes(conversation.state)
+      ['working', 'planning', 'running_tools', 'waiting_approval', 'reviewing', 'paused'].includes(conversation.state)
   );
+  const isPaused = conversation?.state === 'paused';
 
-  // Detect "/" slash popover or "@" mention popover
   const showSlash = input.startsWith('/') && !input.includes(' ');
   const slashMatches = useMemo(
     () =>
@@ -314,10 +321,21 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const mentionMatches = useMemo(() => {
     if (atMatch === null) return [];
     const q = atMatch.toLowerCase();
-    return allFiles
+    const fileItems = allFiles
       .filter((f) => f.name.toLowerCase().includes(q) || f.relativePath.toLowerCase().includes(q))
-      .slice(0, 8);
-  }, [atMatch, allFiles]);
+      .slice(0, 7)
+      .map((f) => ({ kind: 'file' as const, label: f.name, detail: f.relativePath, insert: `@${f.relativePath}` }));
+    const convItems = conversations
+      .filter((c) => c.id !== conversation?.id && (c.name || '').toLowerCase().includes(q))
+      .slice(0, 3)
+      .map((c) => ({
+        kind: 'conv' as const,
+        label: c.name,
+        detail: language === 'vi' ? 'Hội thoại trước' : 'Conversation',
+        insert: `[Context from "${c.name}": ${c.task || ''}]`,
+      }));
+    return [...fileItems, ...convItems];
+  }, [atMatch, allFiles, conversations, conversation?.id, language]);
 
   const closeMenus = () => {
     setPlusMenuOpen(false);
@@ -335,7 +353,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     const trimmed = input.trim();
     if (!trimmed && attachments.length === 0 && reviewComments.length === 0) return;
 
-    // Direct local slash commands
     if (trimmed === '/review') {
       setInput('');
       onOpenReview();
@@ -346,6 +363,11 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
       onOpenBrowser();
       return;
     }
+    if (trimmed === '/terminal') {
+      setInput('');
+      onOpenTerminal();
+      return;
+    }
     if (trimmed === '/automation') {
       setInput('');
       onOpenAutomations();
@@ -354,6 +376,21 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     if (trimmed === '/image') {
       setInput('');
       onOpenPlugins();
+      return;
+    }
+    if (trimmed === '/compact') {
+      setInput('');
+      onCompact();
+      return;
+    }
+    if (trimmed === '/clear') {
+      setInput('');
+      onClearMessages();
+      return;
+    }
+    if (trimmed === '/export') {
+      setInput('');
+      onExportMarkdown();
       return;
     }
     if (trimmed === '/fork' && conversation) {
@@ -372,13 +409,18 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     }
 
     let nextPolicy = policy;
-    if (trimmed.startsWith('/plan')) nextPolicy = 'plan-only';
+    const isGoal = trimmed.toLowerCase().startsWith('/goal');
+    if (trimmed.startsWith('/plan')) {
+      nextPolicy = 'plan-only';
+      finalPrompt = finalPrompt.replace(/^\/plan\s*/i, '') || 'Draft an implementation plan for this project.';
+    }
 
     onSendMessage(finalPrompt, {
       attachments,
       provider,
       model,
       executionPolicy: nextPolicy,
+      goalMode: isGoal,
     });
     setInput('');
     setAttachments([]);
@@ -447,10 +489,15 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     });
   };
 
+  const copyMessage = (id: string, text: string) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1600);
+  };
+
   const modelGroups = Array.from(new Set(models.map((m) => m.provider)));
   const activeModelObj = models.find((m) => m.id === model && m.provider === provider);
   const convMessages = conversation?.messages.filter((m) => m.role !== 'tool') || [];
-  // Deduplicate plan artifacts visually (show only the newest plan per conversation)
   const rawConvArtifacts = artifacts.filter((a) => !conversation || !a.agentId || a.agentId === conversation.id);
   const seenPlan = new Set<string>();
   const convArtifacts = rawConvArtifacts.filter((a) => {
@@ -460,6 +507,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     seenPlan.add(key);
     return true;
   });
+
+  const activeSteps = conversation?.steps || [];
 
   return (
     <div
@@ -473,8 +522,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
       onDrop={handleDropFiles}
     >
       {isDraggingFile && (
-        <div className="absolute inset-0 z-50 bg-ide-accent/10 border-2 border-dashed border-ide-accent flex items-center justify-center pointer-events-none">
-          <div className="px-4 py-2 rounded-xl bg-ide-panel border border-ide-accent text-[13px] font-medium">
+        <div className="absolute inset-0 z-50 bg-ide-text/5 border-2 border-dashed border-ide-text/50 flex items-center justify-center pointer-events-none">
+          <div className="px-4 py-2 rounded-xl bg-ide-panel border border-ide-border text-[13px] font-medium">
             {language === 'vi' ? 'Thả tệp hoặc ảnh vào để đính kèm' : 'Drop files or images to attach'}
           </div>
         </div>
@@ -482,20 +531,27 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
       {/* Center Scrollable Conversation Column */}
       <div className="flex-1 flex flex-col min-w-0 h-full relative">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 pt-6 pb-8 selectable">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setShowScrollBottom(el.scrollHeight - el.scrollTop - el.clientHeight > 180);
+          }}
+          className="flex-1 overflow-y-auto px-5 pt-6 pb-8 selectable"
+        >
           <div className={`${compact ? 'max-w-full' : 'max-w-3xl'} mx-auto space-y-6`}>
             {convMessages.length === 0 ? (
-              <div className="pt-14 pb-8 flex flex-col items-center text-center gap-4">
-                <img src="./logo.svg" alt="MinhPhe" className="w-12 h-12 rounded-2xl shadow-lg" />
+              <div className="anim-fade-up pt-14 pb-8 flex flex-col items-center text-center gap-4">
+                <img src="./logo.svg" alt="MinhPhe" className="w-12 h-12 rounded-2xl shadow-md border border-ide-border" />
                 <div>
                   <h1 className="text-[22px] font-semibold tracking-tight text-ide-text">
                     {language === 'vi' ? 'Bạn muốn xây dựng điều gì?' : 'What would you like to build?'}
                   </h1>
                   <p className="text-[13px] text-ide-muted mt-1">
                     {workspaceRoot
-                      ? `${language === 'vi' ? 'Đang kết nối dự án:' : 'Project:'} ${basename(workspaceRoot)}`
+                      ? `${language === 'vi' ? 'Dự án đang mở:' : 'Active project:'} ${basename(workspaceRoot)}`
                       : language === 'vi'
-                      ? 'Chọn thư mục dự án hoặc bắt đầu trò chuyện ngay (100% cục bộ)'
+                      ? 'Chọn thư mục dự án hoặc trò chuyện ngay (100% cục bộ)'
                       : 'Open a project folder or start chatting locally'}
                   </p>
                 </div>
@@ -504,28 +560,28 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   {[
                     {
                       title: language === 'vi' ? 'Tạo game / web hoàn chỉnh' : 'Build a game or web app',
-                      sub: language === 'vi' ? 'Tự tạo file & xem ngay trong Browser' : 'Create real files & preview in Browser',
+                      sub: language === 'vi' ? 'Tự tạo file thật & xem ngay trong Browser' : 'Create real files & preview in Browser',
                       prompt: language === 'vi'
                         ? 'Tạo cho tôi game Flappy Bird hoàn chỉnh bằng HTML, CSS, JavaScript trong thư mục dự án hiện tại rồi mở Browser kiểm tra.'
                         : 'Build a complete Flappy Bird game with HTML, CSS, and JS in the active project and open the Browser to preview it.',
                     },
                     {
-                      title: language === 'vi' ? 'Lập kế hoạch kiến trúc' : 'Draft an implementation plan',
-                      sub: language === 'vi' ? 'Phân tích dự án trước khi sửa code' : 'Analyze workspace before modifying code',
+                      title: language === 'vi' ? 'Chế độ tự hành bền bỉ (/goal)' : 'Persistent Goal Mode (/goal)',
+                      sub: language === 'vi' ? 'Tự viết code, chạy kiểm thử & sửa lỗi' : 'Implement, run tests & self-verify',
                       prompt: language === 'vi'
-                        ? '/plan Hãy kiểm tra cấu trúc thư mục dự án này và lập kế hoạch triển khai chi tiết.'
-                        : '/plan Inspect the project structure and draft a detailed implementation plan.',
+                        ? '/goal Kiểm tra cấu trúc dự án, hoàn thiện tính năng và tự chạy kiểm thử xác minh không còn lỗi.'
+                        : '/goal Inspect the project, complete the implementation, and run verification checks until clean.',
                     },
                     {
-                      title: language === 'vi' ? 'Đọc & phân tích tài liệu' : 'Analyze docs & images',
-                      sub: language === 'vi' ? 'PDF, DOCX, XLSX, PPTX, ảnh UI/lỗi' : 'PDF, DOCX, XLSX, PPTX, UI screenshots',
+                      title: language === 'vi' ? 'Đọc & phân tích tài liệu lớn' : 'Analyze docs & images',
+                      sub: language === 'vi' ? 'PDF, DOCX, XLSX, PPTX, ảnh UI/OCR' : 'PDF, DOCX, XLSX, PPTX, UI screenshots',
                       prompt: language === 'vi'
-                        ? 'Hãy liệt kê và tóm tắt các tệp tài liệu hoặc mã nguồn quan trọng có trong thư mục dự án hiện tại.'
-                        : 'List and summarize the important source or document files in the current project folder.',
+                        ? 'Hãy đọc và lập bảng tóm tắt chi tiết toàn bộ tài liệu, bảng biểu hoặc hình ảnh có trong thư mục dự án này.'
+                        : 'Read and create a structured summary table of all documents, spreadsheets, and images in this project folder.',
                     },
                     {
                       title: language === 'vi' ? 'Review thay đổi Git' : 'Review Git changes',
-                      sub: language === 'vi' ? 'Xem diff xanh/đỏ, bình luận dòng & Commit' : 'Inspect diffs, comment lines & commit',
+                      sub: language === 'vi' ? 'Xem diff theo dòng, bình luận & Commit' : 'Inspect diffs, comment lines & commit',
                       prompt: '/review',
                     },
                   ].map((card) => (
@@ -538,7 +594,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                           textareaRef.current?.focus();
                         }
                       }}
-                      className="p-3.5 rounded-xl bg-ide-panel border border-ide-border hover:border-ide-muted/60 hover:bg-ide-hover text-left transition-colors"
+                      className="p-3.5 rounded-xl bg-ide-panel border border-ide-border hover:border-ide-muted hover:bg-ide-hover text-left active:scale-[0.99]"
                     >
                       <div className="text-[12.5px] font-medium text-ide-text">{card.title}</div>
                       <div className="text-[11px] text-ide-muted mt-0.5">{card.sub}</div>
@@ -549,23 +605,77 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             ) : (
               convMessages.map((m, idx) => {
                 if (m.role === 'user') {
+                  const isEditing = editingMsgId === m.id;
                   return (
-                    <div key={m.id} className="flex justify-end">
-                      <div className="max-w-[82%] rounded-2xl px-4 py-2.5 bg-ide-panel border border-ide-border text-[13.5px] leading-relaxed text-ide-text">
-                        {m.attachments && m.attachments.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-2">
-                            {m.attachments.map((att) => (
-                              <span
-                                key={att.id}
-                                className="px-2 py-0.5 rounded-md bg-ide-bg border border-ide-border text-[11px] text-ide-accent flex items-center gap-1"
-                              >
-                                <Paperclip className="w-3 h-3" /> {att.name}
-                              </span>
-                            ))}
+                    <div key={m.id} className="group flex flex-col items-end gap-1 anim-fade-up">
+                      {isEditing ? (
+                        <div className="w-full max-w-[85%] rounded-2xl p-3 bg-ide-panel border border-ide-text/40 space-y-2">
+                          <textarea
+                            autoFocus
+                            rows={3}
+                            value={editingDraft}
+                            onChange={(e) => setEditingDraft(e.target.value)}
+                            className="w-full bg-transparent text-[13.5px] text-ide-text outline-none resize-none leading-6 selectable"
+                          />
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => setEditingMsgId(null)}
+                              className="px-2.5 py-1 rounded-lg bg-ide-bg border border-ide-border text-[11.5px] text-ide-muted hover:text-ide-text"
+                            >
+                              {language === 'vi' ? 'Hủy' : 'Cancel'}
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (!editingDraft.trim()) return;
+                                onEditAndResend(m.id, editingDraft.trim(), { provider, model, executionPolicy: policy });
+                                setEditingMsgId(null);
+                              }}
+                              className="px-3 py-1 rounded-lg btn-primary text-[11.5px] font-semibold"
+                            >
+                              {language === 'vi' ? 'Gửi lại' : 'Save & Resend'}
+                            </button>
                           </div>
-                        )}
-                        <div className="whitespace-pre-wrap">{m.content}</div>
-                      </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="max-w-[82%] rounded-2xl px-4 py-2.5 bg-ide-panel border border-ide-border text-[13.5px] leading-relaxed text-ide-text">
+                            {m.attachments && m.attachments.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 mb-2">
+                                {m.attachments.map((att) => (
+                                  <span
+                                    key={att.id}
+                                    className="px-2 py-0.5 rounded-md bg-ide-bg border border-ide-border text-[11px] text-ide-text flex items-center gap-1"
+                                  >
+                                    <Paperclip className="w-3 h-3 text-ide-muted" /> {att.name}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            <div className="whitespace-pre-wrap">{m.content}</div>
+                          </div>
+                          <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 text-ide-muted pr-1 transition-opacity">
+                            <button
+                              onClick={() => copyMessage(m.id, m.content)}
+                              className="p-1 rounded hover:bg-ide-hover hover:text-ide-text"
+                              title="Copy"
+                            >
+                              {copiedId === m.id ? <Check className="w-3 h-3 text-ide-text" /> : <Copy className="w-3 h-3" />}
+                            </button>
+                            {!busy && (
+                              <button
+                                onClick={() => {
+                                  setEditingMsgId(m.id);
+                                  setEditingDraft(m.content);
+                                }}
+                                className="p-1 rounded hover:bg-ide-hover hover:text-ide-text"
+                                title={language === 'vi' ? 'Sửa & gửi lại từ lượt này' : 'Edit & resend from here'}
+                              >
+                                <Edit3 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
                   );
                 }
@@ -583,13 +693,15 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                     ? `${Math.max(1, Math.round(conversation.turnDurationMs / 1000))}s`
                     : `${m.toolCalls?.length || m.routedModels?.length || 1} step(s)`;
 
+                // Find preceding user message for 1-click Retry / Regenerate
+                const prevUserMsg = [...convMessages.slice(0, idx)].reverse().find((x) => x.role === 'user');
+
                 return (
-                  <div key={m.id} className="space-y-2.5">
-                    {/* Auto Multi-Model Collaboration Pill */}
+                  <div key={m.id} className="space-y-2.5 anim-fade-up">
                     {m.routedModels && m.routedModels.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="px-2 py-0.5 rounded-full bg-ide-accent/15 border border-ide-accent/35 text-ide-accent font-medium flex items-center gap-1">
-                          <Zap className="w-3 h-3" />
+                        <span className="px-2 py-0.5 rounded-full btn-primary font-semibold flex items-center gap-1">
+                          <Zap className="w-3 h-3 fill-current" />
                           Auto
                         </span>
                         {m.routedModels.map((rm, rIdx) => (
@@ -598,19 +710,18 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                             className="px-2 py-0.5 rounded-full bg-ide-panel border border-ide-border text-ide-muted flex items-center gap-1"
                             title={rm.role}
                           >
-                            <span className="text-ide-text/90 font-medium">{rm.model}</span>
-                            <span className="opacity-65">· {rm.role}</span>
+                            <span className="text-ide-text font-medium">{rm.model}</span>
+                            <span className="opacity-70">· {rm.role}</span>
                           </span>
                         ))}
                       </div>
                     )}
 
-                    {/* Collapsible Worked for Xs › accordion */}
                     {hasWork && (
                       <div>
                         <button
                           onClick={() => toggleWorked(m.id)}
-                          className="flex items-center gap-1 text-[12px] text-ide-muted hover:text-ide-text transition-colors"
+                          className="flex items-center gap-1 text-[12px] text-ide-muted hover:text-ide-text"
                         >
                           <span>Worked for {durationLabel}</span>
                           {isExp ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -618,16 +729,16 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                         {isExp && (
                           <div className="mt-2 pl-3 border-l border-ide-border space-y-2">
                             {m.thinking && (
-                              <div className="text-[12px] text-ide-muted font-mono whitespace-pre-wrap bg-ide-panel/60 rounded-lg p-2.5">
+                              <div className="text-[12px] text-ide-muted font-mono whitespace-pre-wrap bg-ide-panel rounded-lg p-2.5 border border-ide-border">
                                 {m.thinking}
                               </div>
                             )}
                             {m.routedModels && m.routedModels.length > 1 && conversation?.subagents && conversation.subagents.length > 0 && (
                               <div className="space-y-1.5">
                                 {conversation.subagents.map((sub) => (
-                                  <div key={sub.id} className="rounded-lg border border-ide-border bg-ide-panel/70 p-2 text-[11.5px]">
+                                  <div key={sub.id} className="rounded-lg border border-ide-border bg-ide-panel p-2 text-[11.5px]">
                                     <div className="flex items-center justify-between gap-2 font-mono">
-                                      <span className="text-ide-accent font-medium">{sub.role}</span>
+                                      <span className="text-ide-text font-semibold">{sub.role}</span>
                                       <span className="text-[10px] text-ide-muted">
                                         {sub.model} {sub.durationMs ? `• ${(sub.durationMs / 1000).toFixed(1)}s` : ''} · {sub.status}
                                       </span>
@@ -642,15 +753,15 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                               </div>
                             )}
                             {m.toolCalls?.map((tc) => (
-                              <div key={tc.id} className="rounded-lg border border-ide-border bg-ide-panel/70 p-2 text-[11.5px]">
+                              <div key={tc.id} className="rounded-lg border border-ide-border bg-ide-panel p-2 text-[11.5px]">
                                 <div className="flex items-center justify-between gap-2 font-mono">
                                   <span className="flex items-center gap-1.5 text-ide-text">
-                                    <Wrench className="w-3 h-3 text-ide-accent" />
+                                    <Wrench className="w-3 h-3 text-ide-muted" />
                                     {tc.tool}
                                   </span>
                                   <span className="text-[10px] uppercase text-ide-muted">
                                     {tc.status === 'running' ? (
-                                      <Loader2 className="w-3 h-3 animate-spin text-ide-accent" />
+                                      <Loader2 className="w-3 h-3 animate-spin text-ide-text" />
                                     ) : (
                                       tc.status
                                     )}
@@ -668,28 +779,50 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       </div>
                     )}
 
-                    {/* Assistant Response */}
                     {cleanText && (
-                      <div className="text-[13.5px] leading-7 text-ide-text">
-                        {renderFormattedText(cleanText, onOpenCodeSnippet)}
-                      </div>
+                      <MarkdownView
+                        content={cleanText}
+                        onOpenCodeSnippet={onOpenCodeSnippet}
+                        onSaveCodeToFile={onSaveCodeToFile}
+                        onRunInTerminal={(cmd) => onOpenTerminal(cmd)}
+                        onPreviewHtml={onPreviewHtmlSnippet}
+                      />
                     )}
 
-                    {/* Turn action row */}
                     {cleanText && (
-                      <div className="flex items-center gap-2 pt-0.5 text-ide-muted">
+                      <div className="flex items-center gap-1.5 pt-0.5 text-ide-muted">
                         <button
-                          onClick={() => navigator.clipboard?.writeText(cleanText)}
+                          onClick={() => copyMessage(m.id, cleanText)}
                           className="p-1 rounded hover:bg-ide-hover hover:text-ide-text"
-                          title="Copy"
+                          title="Copy Markdown"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-ide-text" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
-                        <button className="p-1 rounded hover:bg-ide-hover hover:text-ide-text" title="Good response">
-                          <ThumbsUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button className="p-1 rounded hover:bg-ide-hover hover:text-ide-text" title="Bad response">
-                          <ThumbsDown className="w-3.5 h-3.5" />
+                        {prevUserMsg && !busy && (
+                          <button
+                            onClick={() =>
+                              onEditAndResend(prevUserMsg.id, prevUserMsg.content, {
+                                provider,
+                                model,
+                                executionPolicy: policy,
+                              })
+                            }
+                            className="p-1 rounded hover:bg-ide-hover hover:text-ide-text"
+                            title={language === 'vi' ? 'Chạy lại lượt này' : 'Retry / Regenerate'}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => {
+                            const snippet = cleanText.slice(0, 300).replace(/\n/g, ' ');
+                            setInput((prev) => (prev ? `${prev}\n> ${snippet}\n` : `> ${snippet}\n`));
+                            textareaRef.current?.focus();
+                          }}
+                          className="p-1 rounded hover:bg-ide-hover hover:text-ide-text"
+                          title={language === 'vi' ? 'Trích dẫn vào ô nhập' : 'Quote into composer'}
+                        >
+                          <Quote className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => onForkAt(idx)}
@@ -705,43 +838,83 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               })
             )}
 
-            {/* Inline Artifact Cards (Plans & Walkthroughs) — matching ref_overview.png */}
-            {convMessages.length > 0 && convArtifacts.slice(0, 3).map((art) => (
-              <div
-                key={art.id}
-                onClick={() => onOpenArtifact(art)}
-                className="rounded-xl border border-ide-border bg-ide-panel/60 hover:bg-ide-hover p-3.5 cursor-pointer transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[13px] font-semibold text-ide-text">
-                    {art.type === 'summary' ? (
-                      <BookOpen className="w-4 h-4 text-ide-muted" />
-                    ) : (
-                      <FileText className="w-4 h-4 text-ide-muted" />
-                    )}
-                    <span>{art.title}</span>
+            {/* Live Antigravity Steps Checklist */}
+            {activeSteps.length > 0 && (
+              <div className="rounded-xl border border-ide-border bg-ide-panel p-3 space-y-2">
+                <button
+                  onClick={() => setStepsExpanded((v) => !v)}
+                  className="w-full flex items-center justify-between text-[12px] font-medium text-ide-text"
+                >
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-ide-text" />
+                    <span>
+                      {language === 'vi' ? 'Tiến độ tác vụ' : 'Task Progress'} (
+                      {activeSteps.filter((s) => s.status === 'done').length}/{activeSteps.length})
+                    </span>
+                  </span>
+                  {stepsExpanded ? <ChevronDown className="w-3.5 h-3.5 text-ide-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-ide-muted" />}
+                </button>
+                {stepsExpanded && (
+                  <div className="space-y-1 pt-0.5">
+                    {activeSteps.map((st) => (
+                      <div key={st.id} className="flex items-center gap-2 text-[12px]">
+                        {st.status === 'done' ? (
+                          <Check className="w-3.5 h-3.5 text-ide-text shrink-0" />
+                        ) : st.status === 'in_progress' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-ide-text shrink-0" />
+                        ) : st.status === 'failed' ? (
+                          <X className="w-3.5 h-3.5 text-ide-muted shrink-0" />
+                        ) : (
+                          <Circle className="w-3 h-3 text-ide-muted shrink-0" />
+                        )}
+                        <span className={st.status === 'done' ? 'text-ide-muted line-through' : 'text-ide-text'}>
+                          {st.title}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  {art.type === 'plan' && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onProceedPlan(art);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-ide-accent text-black text-[11.5px] font-semibold hover:opacity-90"
-                    >
-                      Proceed
-                    </button>
-                  )}
-                </div>
-                <p className="text-[12px] text-ide-muted mt-1 line-clamp-2">{art.summary}</p>
+                )}
               </div>
-            ))}
+            )}
+
+            {/* Inline Artifact Cards */}
+            {convMessages.length > 0 &&
+              convArtifacts.slice(0, 3).map((art) => (
+                <div
+                  key={art.id}
+                  onClick={() => onOpenArtifact(art)}
+                  className="rounded-xl border border-ide-border bg-ide-panel hover:bg-ide-hover p-3.5 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[13px] font-semibold text-ide-text">
+                      {art.type === 'summary' ? (
+                        <BookOpen className="w-4 h-4 text-ide-muted" />
+                      ) : (
+                        <FileText className="w-4 h-4 text-ide-muted" />
+                      )}
+                      <span>{art.title}</span>
+                    </div>
+                    {art.type === 'plan' && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onProceedPlan(art);
+                        }}
+                        className="px-3 py-1 rounded-lg btn-primary text-[11.5px] font-semibold"
+                      >
+                        Proceed
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[12px] text-ide-muted mt-1 line-clamp-2">{art.summary}</p>
+                </div>
+              ))}
 
             {/* Inline Files Changed Summary Card */}
             {conversation && conversation.diffs.length > 0 && (
-              <div className="rounded-xl border border-ide-border bg-ide-panel/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <div className="rounded-xl border border-ide-border bg-ide-panel px-3.5 py-2.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-[12.5px]">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-ide-text shrink-0" />
                   <span className="text-ide-text font-medium">
                     {Array.from(new Set(conversation.diffs.map((d) => d.relativePath))).length}{' '}
                     {language === 'vi' ? 'tệp đã thay đổi' : 'file(s) changed'}
@@ -749,35 +922,37 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 </div>
                 <button
                   onClick={onOpenReview}
-                  className="px-2.5 py-1 rounded-lg bg-ide-bg border border-ide-border hover:border-ide-accent text-[11.5px] text-ide-text flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-lg bg-ide-bg border border-ide-border hover:border-ide-muted text-[11.5px] text-ide-text flex items-center gap-1.5"
                 >
-                  <FileDiff className="w-3.5 h-3.5 text-ide-accent" />
+                  <FileDiff className="w-3.5 h-3.5" />
                   Review
                 </button>
               </div>
             )}
 
-            {/* Inline Permission Approval Card */}
+            {/* Inline Monochrome Permission Approval Card */}
             {conversation?.pendingApproval && (
-              <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 space-y-2.5">
-                <div className="flex items-center gap-2 text-[12.5px] font-semibold text-amber-400">
+              <div className="anim-pop rounded-xl border border-ide-text/40 bg-ide-panel p-3.5 space-y-2.5 shadow-lg">
+                <div className="flex items-center gap-2 text-[12.5px] font-semibold text-ide-text">
                   <AlertTriangle className="w-4 h-4" />
                   {language === 'vi' ? 'Cần phê duyệt công cụ:' : 'Approval required:'}{' '}
-                  <code className="font-mono">{conversation.pendingApproval.tool}</code>
+                  <code className="font-mono px-1.5 py-0.5 rounded bg-ide-bg border border-ide-border">
+                    {conversation.pendingApproval.tool}
+                  </code>
                 </div>
-                <pre className="p-2.5 rounded-lg bg-ide-bg border border-ide-border text-[11.5px] font-mono text-ide-text overflow-x-auto max-h-36">
+                <pre className="p-2.5 rounded-lg bg-ide-codeBg border border-[#27272D] text-[11.5px] font-mono text-[#E6E6E6] overflow-x-auto max-h-36">
                   {conversation.pendingApproval.summary}
                 </pre>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => onResolveApproval(conversation.pendingApproval!.id, true)}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-black text-[12px] font-semibold flex items-center gap-1.5"
+                    className="px-3.5 py-1.5 rounded-lg btn-primary text-[12px] font-semibold flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" /> {language === 'vi' ? 'Chấp thuận' : 'Approve'}
                   </button>
                   <button
                     onClick={() => onResolveApproval(conversation.pendingApproval!.id, false)}
-                    className="px-3.5 py-1.5 rounded-lg bg-ide-panel border border-ide-border hover:border-rose-500 text-rose-400 text-[12px] font-semibold flex items-center gap-1.5"
+                    className="px-3.5 py-1.5 rounded-lg bg-ide-bg border border-ide-border hover:bg-ide-hover text-ide-text text-[12px] font-medium flex items-center gap-1.5"
                   >
                     <X className="w-3.5 h-3.5" /> {language === 'vi' ? 'Từ chối' : 'Reject'}
                   </button>
@@ -786,32 +961,49 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             )}
 
             {conversation?.error && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-[12px] text-rose-300">
-                {conversation.error}
+              <div className="rounded-xl border border-ide-border bg-ide-panel p-3 text-[12px] text-ide-text flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-ide-muted shrink-0" />
+                <span>{conversation.error}</span>
               </div>
             )}
 
             {busy && !conversation?.pendingApproval && (
-              <div className="flex items-center gap-2 text-[12px] text-ide-muted">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-ide-accent" />
+              <div className="flex items-center gap-2.5 text-[12px] text-ide-muted">
+                {isPaused ? (
+                  <Pause className="w-3.5 h-3.5 text-ide-text" />
+                ) : (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-ide-text" />
+                )}
                 <span>
-                  {conversation?.state === 'planning'
-                    ? language === 'vi' ? 'Đang lập kế hoạch...' : 'Planning...'
+                  {isPaused
+                    ? language === 'vi' ? 'Đã tạm dừng' : 'Paused'
+                    : conversation?.state === 'planning'
+                    ? language === 'vi' ? 'Đang lập kế hoạch & phân luồng...' : 'Planning & routing...'
                     : conversation?.state === 'running_tools'
                     ? language === 'vi' ? 'Đang thực thi công cụ...' : 'Running tools...'
-                    : language === 'vi' ? 'Đang suy nghĩ...' : 'Thinking...'}
+                    : language === 'vi' ? 'Đang xử lý...' : 'Thinking...'}
                 </span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Bottom Floating Rounded Composer Pill — exact match to ref_overview.png */}
+        {/* Floating Scroll-to-Bottom Pill */}
+        {showScrollBottom && (
+          <button
+            onClick={scrollToBottom}
+            className="anim-pop absolute bottom-28 left-1/2 -translate-x-1/2 z-30 h-7 px-3 rounded-full bg-ide-panel border border-ide-border shadow-lg text-[11.5px] text-ide-text flex items-center gap-1.5 hover:bg-ide-hover"
+          >
+            <ArrowDown className="w-3.5 h-3.5" />
+            {language === 'vi' ? 'Xuống cuối' : 'Scroll to bottom'}
+          </button>
+        )}
+
+        {/* Bottom Floating Rounded Monochrome Composer Pill */}
         <div className="px-5 pb-4 pt-1 shrink-0 relative">
           <div className={`${compact ? 'max-w-full' : 'max-w-3xl'} mx-auto relative`}>
-            {/* Slash "/" Popover */}
             {showSlash && slashMatches.length > 0 && (
-              <div className="absolute bottom-full mb-2 left-0 w-80 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1.5 z-40">
+              <div className="anim-pop absolute bottom-full mb-2 left-0 w-96 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1.5 z-40">
                 {slashMatches.map((c, i) => (
                   <button
                     key={c.cmd}
@@ -823,7 +1015,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       i === slashIdx ? 'bg-ide-active text-ide-text' : 'hover:bg-ide-hover text-ide-text/90'
                     }`}
                   >
-                    <span className="font-mono text-ide-accent font-medium">{c.cmd}</span>
+                    <span className="font-mono text-ide-text font-semibold">{c.cmd}</span>
                     <span className="text-[11px] text-ide-muted truncate">
                       {language === 'vi' ? c.descVi : c.descEn}
                     </span>
@@ -832,46 +1024,48 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               </div>
             )}
 
-            {/* "@" Mention Popover */}
             {atMatch !== null && mentionMatches.length > 0 && (
-              <div className="absolute bottom-full mb-2 left-0 w-80 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1.5 z-40">
+              <div className="anim-pop absolute bottom-full mb-2 left-0 w-80 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1.5 z-40">
                 <div className="px-3 py-0.5 text-[10px] uppercase tracking-wider text-ide-muted">
-                  {language === 'vi' ? 'Đính kèm tệp' : 'Mention file'}
+                  {language === 'vi' ? 'Đính kèm ngữ cảnh (@)' : 'Mention context (@)'}
                 </div>
-                {mentionMatches.map((f, i) => (
+                {mentionMatches.map((item, i) => (
                   <button
-                    key={f.path}
+                    key={`${item.kind}-${item.label}-${i}`}
                     onClick={() => {
-                      setInput((prev) => prev.replace(/@[^\s]*$/, `@${f.relativePath} `));
+                      setInput((prev) => prev.replace(/@[^\s]*$/, `${item.insert} `));
                       textareaRef.current?.focus();
                     }}
                     className={`w-full px-3 py-1.5 text-left flex items-center gap-2 text-[12px] ${
                       i === mentionIdx ? 'bg-ide-active' : 'hover:bg-ide-hover'
                     }`}
                   >
-                    <FileText className="w-3.5 h-3.5 text-ide-muted shrink-0" />
-                    <span className="truncate font-medium">{f.name}</span>
+                    {item.kind === 'file' ? (
+                      <FileText className="w-3.5 h-3.5 text-ide-muted shrink-0" />
+                    ) : (
+                      <MessageSquare className="w-3.5 h-3.5 text-ide-muted shrink-0" />
+                    )}
+                    <span className="truncate font-medium">{item.label}</span>
                     <span className="ml-auto text-[10.5px] text-ide-muted truncate max-w-[140px]">
-                      {f.relativePath}
+                      {item.detail}
                     </span>
                   </button>
                 ))}
               </div>
             )}
 
-            {/* Chips above composer: review comments + attachments */}
             {(reviewComments.length > 0 || attachments.length > 0) && (
               <div className="flex flex-wrap gap-1.5 mb-2 px-1">
                 {reviewComments.map((c) => (
                   <span
                     key={c.id}
-                    className="px-2 py-0.5 rounded-lg bg-ide-panel border border-ide-accent/50 text-[11px] text-ide-accent flex items-center gap-1"
+                    className="px-2 py-0.5 rounded-lg bg-ide-panel border border-ide-border text-[11px] text-ide-text flex items-center gap-1"
                     title={c.comment}
                   >
-                    <MessageSquare className="w-3 h-3" />
+                    <MessageSquare className="w-3 h-3 text-ide-muted" />
                     {basename(c.filePath)}:{c.lineNumber}
                     <button onClick={() => onClearReviewComment(c.id)}>
-                      <X className="w-3 h-3 text-ide-muted hover:text-ide-danger" />
+                      <X className="w-3 h-3 text-ide-muted hover:text-ide-text" />
                     </button>
                   </span>
                 ))}
@@ -880,18 +1074,17 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                     key={att.id}
                     className="px-2 py-0.5 rounded-lg bg-ide-panel border border-ide-border text-[11px] text-ide-text flex items-center gap-1"
                   >
-                    <Paperclip className="w-3 h-3 text-ide-accent" />
+                    <Paperclip className="w-3 h-3 text-ide-muted" />
                     {att.name}
                     <button onClick={() => setAttachments((p) => p.filter((x) => x.id !== att.id))}>
-                      <X className="w-3 h-3 text-ide-muted hover:text-ide-danger" />
+                      <X className="w-3 h-3 text-ide-muted hover:text-ide-text" />
                     </button>
                   </span>
                 ))}
               </div>
             )}
 
-            {/* Composer Container */}
-            <div className="rounded-2xl bg-ide-panel border border-ide-border focus-within:border-ide-muted/60 shadow-lg px-3.5 pt-3 pb-2.5">
+            <div className="rounded-2xl bg-ide-panel border border-ide-border focus-within:border-ide-muted shadow-lg px-3.5 pt-3 pb-2.5">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -920,6 +1113,23 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       return;
                     }
                   }
+                  if (atMatch !== null && mentionMatches.length > 0) {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setMentionIdx((i) => Math.min(mentionMatches.length - 1, i + 1));
+                      return;
+                    }
+                    if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setMentionIdx((i) => Math.max(0, i - 1));
+                      return;
+                    }
+                    if (e.key === 'Tab') {
+                      e.preventDefault();
+                      setInput((prev) => prev.replace(/@[^\s]*$/, `${mentionMatches[mentionIdx].insert} `));
+                      return;
+                    }
+                  }
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     handleSend();
@@ -927,16 +1137,14 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 }}
                 placeholder={
                   language === 'vi'
-                    ? 'Hỏi bất cứ điều gì, @ để đính kèm, / để chạy lệnh'
-                    : 'Ask anything, @ to mention, / for actions'
+                    ? 'Hỏi bất cứ điều gì, @ đính kèm tệp, / chạy lệnh (Ctrl+L trích dẫn đoạn bôi đen)'
+                    : 'Ask anything, @ to mention, / for commands (Ctrl+L to quote selection)'
                 }
-                className="w-full bg-transparent text-[13.5px] text-ide-text outline-none resize-none max-h-40 placeholder:text-ide-muted selectable leading-6"
+                className="w-full bg-transparent text-[13.5px] text-ide-text outline-none resize-none max-h-44 placeholder:text-ide-muted selectable leading-6"
               />
 
-              {/* Bottom Controls Row inside Composer */}
               <div className="mt-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 relative">
-                  {/* "+" Menu */}
                   <div className="relative" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => {
@@ -950,7 +1158,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       <Plus className="w-4 h-4" />
                     </button>
                     {plusMenuOpen && (
-                      <div className="absolute bottom-9 left-0 z-50 w-52 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[12px]">
+                      <div className="anim-pop absolute bottom-9 left-0 z-50 w-52 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[12px]">
                         <button onClick={handleAttach} className="w-full px-3 py-1.5 text-left hover:bg-ide-hover flex items-center gap-2">
                           <Paperclip className="w-3.5 h-3.5 text-ide-muted" />
                           {language === 'vi' ? 'Đính kèm tệp / ảnh' : 'Attach file or image'}
@@ -990,7 +1198,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                     )}
                   </div>
 
-                  {/* Model Picker */}
+                  {/* Monochrome Model Picker */}
                   <div className="relative" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => {
@@ -1000,35 +1208,32 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       }}
                       className="h-7 px-2 rounded-lg hover:bg-ide-hover flex items-center gap-1.5 text-[12px] text-ide-text/90"
                     >
-                      {model === 'auto' && <Sparkles className="w-3.5 h-3.5 text-ide-accent shrink-0" />}
+                      {model === 'auto' && <Sparkles className="w-3.5 h-3.5 text-ide-text shrink-0" />}
                       <span className="truncate max-w-[170px] font-medium">
-                        {model === 'auto'
-                          ? 'Auto (Multi-Model)'
-                          : activeModelObj?.name || model}
+                        {model === 'auto' ? 'Auto (Multi-Model)' : activeModelObj?.name || model}
                       </span>
                       <ChevronDown className="w-3 h-3 text-ide-muted" />
                     </button>
                     {modelMenuOpen && (
-                      <div className="absolute bottom-9 left-0 z-50 w-80 max-h-96 overflow-y-auto bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1">
-                        {/* Featured Auto Multi-Model Card */}
+                      <div className="anim-pop absolute bottom-9 left-0 z-50 w-80 max-h-96 overflow-y-auto bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1">
                         <button
                           onClick={() => {
                             setProvider('ollama');
                             setModel('auto');
                             setModelMenuOpen(false);
                           }}
-                          className={`mx-1.5 my-1 w-[calc(100%-12px)] px-3 py-2.5 rounded-xl text-left border transition-colors ${
+                          className={`mx-1.5 my-1 w-[calc(100%-12px)] px-3 py-2.5 rounded-xl text-left border ${
                             model === 'auto'
-                              ? 'bg-ide-accent/15 border-ide-accent/50'
+                              ? 'bg-ide-active border-ide-text/40'
                               : 'bg-ide-bg/60 border-ide-border hover:bg-ide-hover'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ide-text">
-                              <Sparkles className="w-3.5 h-3.5 text-ide-accent" />
+                              <Sparkles className="w-3.5 h-3.5" />
                               {language === 'vi' ? 'Auto (Kết hợp đa mô hình)' : 'Auto (Multi-Model)'}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded-full bg-ide-accent/20 text-ide-accent text-[9.5px] font-bold tracking-wide">
+                            <span className="px-1.5 py-0.5 rounded-full btn-primary text-[9.5px] font-bold tracking-wide">
                               MULTI-AI
                             </span>
                           </div>
@@ -1041,7 +1246,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
                         {modelGroups.map((prov) => (
                           <div key={prov}>
-                            <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-ide-muted font-semibold bg-ide-bg/50">
+                            <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-ide-muted font-semibold bg-ide-bg/60">
                               {prov === 'ollama' ? 'Local (RTX 5060 Offline)' : prov}
                             </div>
                             {models
@@ -1067,7 +1272,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                                   {m.provider === 'ollama' && (
                                     <span
                                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                        m.localInstalled ? 'bg-emerald-500' : 'bg-ide-muted/40'
+                                        m.localInstalled ? 'bg-ide-text' : 'border border-ide-muted'
                                       }`}
                                     />
                                   )}
@@ -1080,8 +1285,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   </div>
                 </div>
 
-                {/* Right: Execution Policy (Antigravity Turbo UI!) + Circular White Send/Stop */}
-                <div className="flex items-center gap-2 relative">
+                {/* Right: Execution Policy + Pause/Resume/Stop or Monochrome Send */}
+                <div className="flex items-center gap-1.5 relative">
                   <div className="relative" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => {
@@ -1090,7 +1295,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                         setModelMenuOpen(false);
                       }}
                       className={`h-7 px-2 rounded-lg hover:bg-ide-hover flex items-center gap-1.5 text-[11.5px] ${
-                        policy === 'turbo' ? 'text-amber-400 font-medium' : 'text-ide-muted hover:text-ide-text'
+                        policy === 'turbo' ? 'text-ide-text font-semibold' : 'text-ide-muted hover:text-ide-text'
                       }`}
                     >
                       {policy === 'turbo' ? (
@@ -1106,7 +1311,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       <ChevronDown className="w-3 h-3" />
                     </button>
                     {policyMenuOpen && (
-                      <div className="absolute bottom-9 right-0 z-50 w-80 bg-ide-panel border border-ide-border rounded-2xl shadow-2xl p-1.5 space-y-0.5">
+                      <div className="anim-pop absolute bottom-9 right-0 z-50 w-80 bg-ide-panel border border-ide-border rounded-2xl shadow-2xl p-1.5 space-y-0.5">
                         {(Object.keys(POLICY_LABELS) as ExecutionPolicy[]).map((p) => {
                           const isDefault = p === normalizePolicy(defaultPolicy);
                           const isSelected = policy === p;
@@ -1117,7 +1322,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                                 setPolicy(p);
                                 setPolicyMenuOpen(false);
                               }}
-                              className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center gap-3 transition-colors ${
+                              className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center gap-3 ${
                                 isSelected ? 'bg-ide-active' : 'hover:bg-ide-hover'
                               }`}
                             >
@@ -1157,17 +1362,26 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   </div>
 
                   {busy ? (
-                    <button
-                      onClick={onStop}
-                      className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center hover:opacity-90 shrink-0"
-                      title={language === 'vi' ? 'Dừng' : 'Stop'}
-                    >
-                      <Square className="w-3.5 h-3.5 fill-current" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={isPaused ? onResume : onPause}
+                        className="w-8 h-8 rounded-full bg-ide-bg border border-ide-border hover:bg-ide-hover text-ide-text flex items-center justify-center shrink-0"
+                        title={isPaused ? 'Resume' : 'Pause'}
+                      >
+                        {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        onClick={onStop}
+                        className="w-8 h-8 rounded-full btn-primary flex items-center justify-center shrink-0"
+                        title={language === 'vi' ? 'Dừng' : 'Stop'}
+                      >
+                        <Square className="w-3.5 h-3.5 fill-current" />
+                      </button>
+                    </div>
                   ) : (
                     <button
                       onClick={handleSend}
-                      className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center hover:opacity-90 shrink-0 transition-transform active:scale-95"
+                      className="w-8 h-8 rounded-full btn-primary flex items-center justify-center shrink-0 active:scale-95"
                       title={language === 'vi' ? 'Gửi (Enter)' : 'Send (Enter)'}
                     >
                       {input.trim() || attachments.length > 0 || reviewComments.length > 0 ? (
@@ -1184,7 +1398,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
         </div>
       </div>
 
-      {/* Optional Floating Overview Card on the right of the chat canvas */}
       {overviewSlot}
     </div>
   );

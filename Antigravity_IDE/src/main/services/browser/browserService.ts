@@ -78,7 +78,7 @@ export class BrowserService {
           const items = fs
             .readdirSync(wsRoot)
             .slice(0, 60)
-            .map((name) => `<li><a style="color:#8AB4F8" href="/${encodeURIComponent(name)}">${name}</a></li>`)
+            .map((name) => `<li><a style="color:#FAFAFA" href="/${encodeURIComponent(name)}">${name}</a></li>`)
             .join('');
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
           res.end(

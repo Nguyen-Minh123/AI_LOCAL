@@ -189,6 +189,10 @@ async function runSmokeTest(): Promise<void> {
     assert(Boolean(forked && forked.parentConversationId === baseConv.id), 'Conversation fork failed');
     orchestrator.renameConversation(baseConv.id, 'Renamed Thread');
     assert(orchestrator.getAgent(baseConv.id)?.name === 'Renamed Thread', 'Conversation rename failed');
+    orchestrator.clearMessages(baseConv.id);
+    assert((orchestrator.getAgent(baseConv.id)?.messages.length || 0) === 0, 'Conversation clearMessages failed');
+    const compactRes = await orchestrator.compactConversation(baseConv.id);
+    assert(compactRes.ok, 'Conversation compact failed');
     if (forked) orchestrator.deleteAgent(forked.id);
     orchestrator.deleteAgent(baseConv.id);
 
@@ -272,7 +276,6 @@ app.whenReady().then(async () => {
     terminalService,
     browserService,
     providerRouter,
-    toolExecutor,
     orchestrator,
     automationService,
   });

@@ -56,7 +56,6 @@ export class AgentOrchestrator {
 
   private onAgentUpdated: ((agent: AgentRecord) => void) | null = null;
   private onAgentDeleted: ((agentId: string) => void) | null = null;
-  private onLogCb: ((entry: AgentLogEntry) => void) | null = null;
   private onArtifactCreated: ((art: ArtifactRecord) => void) | null = null;
   private onOpenBrowser: ((url: string, agentId: string) => void) | null = null;
   private onRequestScreenshot: ((payload: { requestId: string; url?: string; label?: string; agentId?: string }) => void) | null = null;
@@ -72,8 +71,6 @@ export class AgentOrchestrator {
     this.fsService = fsService;
     this.toolExecutor = toolExecutor;
 
-    // Load persisted agents from SQLite (normalize legacy 'always-proceed' -> 'turbo')
-    // and prune redundant empty 0-message "New Conversation" rows per workspace
     const loaded = this.sqlite.listAgents();
     const emptySeenByWs = new Set<string>();
     const hasNonEmptyByWs = new Set<string>();
@@ -89,7 +86,6 @@ export class AgentOrchestrator {
       const isBlankDefault = ag.messages.length === 0 && (ag.name === 'New Conversation' || !ag.task) && !ag.pinned;
       if (isBlankDefault) {
         if (hasNonEmptyByWs.has(key) || emptySeenByWs.has(key)) {
-          // Prune redundant blank conversation
           this.sqlite.deleteAgent(ag.id);
           continue;
         }
@@ -106,14 +102,12 @@ export class AgentOrchestrator {
   public setListeners(cbs: {
     onAgentUpdated: (agent: AgentRecord) => void;
     onAgentDeleted: (agentId: string) => void;
-    onLog: (entry: AgentLogEntry) => void;
     onArtifactCreated: (art: ArtifactRecord) => void;
     onOpenBrowser: (url: string, agentId: string) => void;
     onRequestScreenshot: (payload: { requestId: string; url?: string; label?: string; agentId?: string }) => void;
   }): void {
     this.onAgentUpdated = cbs.onAgentUpdated;
     this.onAgentDeleted = cbs.onAgentDeleted;
-    this.onLogCb = cbs.onLog;
     this.onArtifactCreated = cbs.onArtifactCreated;
     this.onOpenBrowser = cbs.onOpenBrowser;
     this.onRequestScreenshot = cbs.onRequestScreenshot;
@@ -141,7 +135,6 @@ export class AgentOrchestrator {
     const normWs = (p: string) => (p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
     const wantsBlankDefault = !input.task?.trim() && (!input.name || input.name.trim() === 'New Conversation');
 
-    // Reuse an existing idle empty default "New Conversation" in the same project instead of creating duplicate blank rows
     if (wantsBlankDefault) {
       const existingEmpty = Array.from(this.agents.values()).find(
         (a) =>
@@ -212,7 +205,6 @@ export class AgentOrchestrator {
     };
     this.agents.set(forked.id, forked);
     this.persistAndEmit(forked);
-    this.log(forked, 'info', `Forked from "${source.name}"`);
     return forked;
   }
 
@@ -232,6 +224,95 @@ export class AgentOrchestrator {
     return ag;
   }
 
+  public clearMessages(agentId: string): AgentRecord | null {
+    const ag = this.agents.get(agentId);
+    if (!ag) return null;
+    this.stopAgent(agentId);
+    ag.messages = [];
+    ag.steps = [];
+    ag.subagents = [];
+    ag.diffs = [];
+    ag.error = undefined;
+    ag.state = 'idle';
+    this.persistAndEmit(ag);
+    return ag;
+  }
+
+  public async editAndResend(
+    agentId: string,
+    messageId: string,
+    newContent: string,
+    opts?: { provider?: ProviderId; model?: string; executionPolicy?: ExecutionPolicy }
+  ): Promise<{ ok: boolean; error?: string }> {
+    const ag = this.agents.get(agentId);
+    if (!ag) return { ok: false, error: 'Conversation not found.' };
+    this.stopAgent(agentId);
+    const idx = ag.messages.findIndex((m) => m.id === messageId);
+    if (idx === -1) return { ok: false, error: 'Message not found.' };
+    const prevAttachments = ag.messages[idx].attachments;
+    ag.messages = ag.messages.slice(0, idx);
+    ag.steps = [];
+    ag.error = undefined;
+    this.persistAndEmit(ag);
+    return this.sendMessage(agentId, newContent, {
+      attachments: prevAttachments,
+      provider: opts?.provider || ag.provider,
+      model: opts?.model || ag.model,
+      executionPolicy: opts?.executionPolicy || ag.executionPolicy,
+    });
+  }
+
+  public async compactConversation(agentId: string): Promise<{ ok: boolean; summary?: string; error?: string }> {
+    const ag = this.agents.get(agentId);
+    if (!ag) return { ok: false, error: 'Conversation not found.' };
+    if (ag.messages.length <= 3) {
+      return { ok: true, summary: 'Conversation is already compact.' };
+    }
+    this.stopAgent(agentId);
+    const older = ag.messages.slice(0, -2).filter((m) => m.role === 'user' || m.role === 'assistant');
+    const recent = ag.messages.slice(-2);
+    const transcript = older
+      .map((m) => `${m.role.toUpperCase()}: ${this.cleanAssistantDisplayContent(m.content, false).slice(0, 1500)}`)
+      .join('\n\n')
+      .slice(0, 14000);
+
+    let summaryText = '';
+    try {
+      const modelToUse = ag.model === 'auto' ? 'gemma4:e4b' : ag.model;
+      const provToUse = ag.model === 'auto' ? 'ollama' : ag.provider;
+      summaryText = await this.providerRouter.chat(
+        provToUse,
+        modelToUse,
+        [
+          {
+            role: 'system',
+            content: 'Summarize the key decisions, files modified, user preferences, and open tasks from this conversation history into concise bullet points (<= 1,200 chars).',
+          },
+          { role: 'user', content: transcript },
+        ],
+        () => {}
+      );
+      summaryText = this.cleanAssistantDisplayContent(summaryText, false);
+    } catch {
+      summaryText = older
+        .slice(-4)
+        .map((m) => `- **${m.role}**: ${m.content.slice(0, 240)}`)
+        .join('\n');
+    }
+
+    ag.messages = [
+      {
+        id: `msg-compact-${Date.now()}`,
+        role: 'assistant',
+        content: `**[Compacted Context Summary]**\n${summaryText}`,
+        createdAt: Date.now(),
+      },
+      ...recent,
+    ];
+    this.persistAndEmit(ag);
+    return { ok: true, summary: summaryText };
+  }
+
   public deleteAgent(agentId: string): void {
     this.stopAgent(agentId);
     this.agents.delete(agentId);
@@ -247,7 +328,6 @@ export class AgentOrchestrator {
     ctrl.paused = true;
     ag.state = 'paused';
     this.persistAndEmit(ag);
-    this.log(ag, 'warn', 'Paused by user.');
   }
 
   public resumeAgent(agentId: string): void {
@@ -259,7 +339,6 @@ export class AgentOrchestrator {
     const waiters = ctrl.resumeResolvers.splice(0);
     waiters.forEach((fn) => fn());
     this.persistAndEmit(ag);
-    this.log(ag, 'info', 'Resumed by user.');
   }
 
   public stopAgent(agentId: string): void {
@@ -283,7 +362,6 @@ export class AgentOrchestrator {
     if (ag && ag.state !== 'completed' && ag.state !== 'failed') {
       ag.state = 'idle';
       this.persistAndEmit(ag);
-      this.log(ag, 'warn', 'Stopped by user.');
     }
   }
 
@@ -303,33 +381,47 @@ export class AgentOrchestrator {
     }
   }
 
-  public applyDiffDecision(diffId: string, decision: 'approve' | 'revert'): { ok: boolean; error?: string } {
-    for (const ag of this.agents.values()) {
-      const diff = ag.diffs.find((d) => d.id === diffId);
-      if (!diff) continue;
-      if (decision === 'approve') {
-        diff.status = 'approved';
-        this.persistAndEmit(ag);
-        this.log(ag, 'success', `Approved change: ${diff.relativePath}`);
-        return { ok: true };
-      }
-      // Revert
+  private async resolveMentionedFiles(content: string, workspaceRoot: string, existing: ChatAttachment[] = []): Promise<ChatAttachment[]> {
+    if (!workspaceRoot || !content.includes('@')) return existing;
+    const matches = Array.from(content.matchAll(/(?:^|\s)@([^\s,;]+)/g)).map((m) => m[1]);
+    if (matches.length === 0) return existing;
+    const out = [...existing];
+    const seenPaths = new Set(existing.map((a) => (a.path || a.name).toLowerCase()));
+
+    for (const rel of matches.slice(0, 3)) {
+      const candidate = path.resolve(workspaceRoot, rel);
+      if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) continue;
+      if (seenPaths.has(candidate.toLowerCase())) continue;
+      seenPaths.add(candidate.toLowerCase());
       try {
-        if (diff.action === 'create') {
-          if (fs.existsSync(diff.filePath)) fs.rmSync(diff.filePath, { force: true });
+        const r = await this.fsService.readFile(candidate, true);
+        if (!r.ok) continue;
+        if (r.kind === 'image' && r.dataUrl) {
+          out.push({
+            id: `men-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: r.name,
+            path: r.path,
+            kind: 'image',
+            mimeType: r.mimeType,
+            dataUrl: r.dataUrl,
+            base64: r.dataUrl.split(',')[1] || '',
+          });
         } else {
-          fs.mkdirSync(path.dirname(diff.filePath), { recursive: true });
-          fs.writeFileSync(diff.filePath, diff.beforeContent, 'utf8');
+          out.push({
+            id: `men-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: rel,
+            path: r.path,
+            kind: r.kind === 'doc' ? 'doc' : 'code',
+            textContent: r.content.slice(0, 18000),
+            pages: r.pages,
+            chars: r.content.length,
+          });
         }
-        diff.status = 'reverted';
-        this.persistAndEmit(ag);
-        this.log(ag, 'warn', `Reverted change: ${diff.relativePath}`);
-        return { ok: true };
-      } catch (err) {
-        return { ok: false, error: (err as Error).message };
+      } catch {
+        // ignore unreadable mention
       }
     }
-    return { ok: false, error: 'Diff record not found.' };
+    return out;
   }
 
   public async sendMessage(
@@ -341,6 +433,7 @@ export class AgentOrchestrator {
       model?: string;
       mode?: AgentMode;
       executionPolicy?: ExecutionPolicy;
+      goalMode?: boolean;
     }
   ): Promise<{ ok: boolean; error?: string }> {
     const ag = this.agents.get(agentId);
@@ -349,7 +442,6 @@ export class AgentOrchestrator {
       return { ok: false, error: 'Agent is currently busy. Pause or Stop first.' };
     }
 
-    // Update config if provided
     if (opts?.provider) ag.provider = opts.provider;
     if (opts?.model) ag.model = opts.model;
     if (opts?.executionPolicy) ag.executionPolicy = opts.executionPolicy;
@@ -359,29 +451,33 @@ export class AgentOrchestrator {
     if (this.fsService.getWorkspaceRoot()) {
       ag.workspaceRoot = this.fsService.getWorkspaceRoot();
     }
-    if (!ag.task && content.trim()) {
-      ag.task = content.trim().slice(0, 120);
+
+    const isGoal = Boolean(opts?.goalMode || content.trim().toLowerCase().startsWith('/goal '));
+    const cleanPrompt = isGoal ? content.trim().replace(/^\/goal\s+/i, '') : content;
+
+    if (!ag.task && cleanPrompt.trim()) {
+      ag.task = cleanPrompt.trim().slice(0, 120);
     }
-    // Auto-title conversation from the first user message
-    if ((ag.name === 'New Conversation' || /^Agent \d+$/.test(ag.name)) && content.trim()) {
-      const cleaned = content.trim().replace(/\s+/g, ' ').replace(/^[\/@]\S+\s*/, '');
+    if ((ag.name === 'New Conversation' || /^Agent \d+$/.test(ag.name)) && cleanPrompt.trim()) {
+      const cleaned = cleanPrompt.trim().replace(/\s+/g, ' ').replace(/^[\/@]\S+\s*/, '');
       const words = cleaned.split(' ').slice(0, 7).join(' ');
       if (words) ag.name = words.length > 48 ? words.slice(0, 48) + '…' : words;
     }
+
+    const enrichedAttachments = await this.resolveMentionedFiles(cleanPrompt, ag.workspaceRoot, opts?.attachments || []);
 
     ag.error = undefined;
     ag.messages.push({
       id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: 'user',
-      content,
-      attachments: opts?.attachments,
+      content: cleanPrompt,
+      attachments: enrichedAttachments.length > 0 ? enrichedAttachments : undefined,
       createdAt: Date.now(),
     });
     ag.state = ag.mode === 'plan' ? 'planning' : 'working';
     this.persistAndEmit(ag);
 
-    // Run asynchronously so IPC returns immediately while UI streams updates
-    this.runAgentLoop(ag, opts?.attachments).catch((err) => {
+    this.runAgentLoop(ag, enrichedAttachments, isGoal).catch((err) => {
       ag.state = 'failed';
       ag.error = (err as Error).message;
       this.persistAndEmit(ag);
@@ -390,11 +486,11 @@ export class AgentOrchestrator {
     return { ok: true };
   }
 
-  private async runAgentLoop(ag: AgentRecord, attachments?: ChatAttachment[]): Promise<void> {
+  private async runAgentLoop(ag: AgentRecord, attachments?: ChatAttachment[], goalMode = false): Promise<void> {
     const ctrl: RuntimeControl = { abort: new AbortController(), paused: false, resumeResolvers: [] };
     this.controls.set(ag.id, ctrl);
     const settings = this.sqlite.getSettings();
-    const maxIterations = Math.max(1, Math.min(20, settings.agentMaxIterations || 12));
+    const maxIterations = goalMode ? 20 : Math.max(1, Math.min(20, settings.agentMaxIterations || 12));
     const turnStart = Date.now();
     const turnDiffsBefore = ag.diffs.length;
 
@@ -406,7 +502,6 @@ export class AgentOrchestrator {
 
       const lastUserMsg = [...ag.messages].reverse().find((m) => m.role === 'user');
 
-      // AUTO MULTI-MODEL ORCHESTRATION: automatically route & run specialist models in parallel!
       if (ag.model === 'auto' && this.coordinator && lastUserMsg) {
         ag.state = 'planning';
         this.persistAndEmit(ag);
@@ -435,7 +530,7 @@ export class AgentOrchestrator {
         specialistBriefing = coordResult.specialistBriefing;
       }
 
-      const systemPrompt = this.buildSystemPrompt(ag);
+      const systemPrompt = this.buildSystemPrompt(ag, goalMode);
       const history: UnifiedChatMessage[] = [{ role: 'system', content: systemPrompt }];
 
       for (const m of ag.messages) {
@@ -464,14 +559,8 @@ export class AgentOrchestrator {
       if (specialistBriefing) {
         history.push({
           role: 'user',
-          content: `[MULTI-MODEL SPECIALIST REPORTS — ALREADY EXECUTED IN PARALLEL]\n${specialistBriefing}\n\nSynthesize these specialist findings accurately (and call write_file / edit_file / execute_terminal / open_browser if the user asked to build or modify files). Do NOT repeat raw XML/JSON tool tags as prose.`,
+          content: `[MULTI-MODEL SPECIALIST REPORTS — ALREADY EXECUTED IN PARALLEL]\n${specialistBriefing}\n\nSynthesize these specialist findings accurately with rich Markdown headings/tables (and call write_file / edit_file / execute_terminal / open_browser if the user asked to build or modify files). Do NOT repeat raw XML/JSON tool tags as prose.`,
         });
-      }
-
-      // Auto-warn if image attached on non-vision local model (skip for auto mode since Auto picks vision)
-      const hasImages = attachments?.some((a) => a.kind === 'image');
-      if (hasImages && activeProvider === 'ollama' && !activeModel.includes('3.5') && !activeModel.includes('vision') && !activeModel.includes('gemma4')) {
-        this.log(ag, 'warn', `Model "${activeModel}" may not support vision. Consider switching to Auto or Qwen 3.5 Vision (qwen3.5:4b).`);
       }
 
       for (let iter = 1; iter <= maxIterations; iter++) {
@@ -511,7 +600,6 @@ export class AgentOrchestrator {
 
         const msgObj = ag.messages.find((x) => x.id === assistantMsgId);
         if (msgObj) {
-          // Separate <think> blocks for reasoning models (DeepSeek-R1)
           const thinkMatch = fullText.match(/<think>([\s\S]*?)<\/think>/i);
           if (thinkMatch) {
             msgObj.thinking = thinkMatch[1].trim();
@@ -520,14 +608,12 @@ export class AgentOrchestrator {
         }
         this.persistAndEmit(ag);
 
-        // Extract <steps> checklist if present
         const parsedSteps = this.extractSteps(fullText);
         if (parsedSteps.length > 0) {
           ag.steps = parsedSteps;
           this.persistAndEmit(ag);
         }
 
-        // Extract <plan> artifact if present (deduplicate: update existing plan artifact for this conversation)
         const planMatch = fullText.match(/<plan>([\s\S]*?)<\/plan>/i);
         if (planMatch) {
           const existingPlan = this.sqlite
@@ -546,20 +632,16 @@ export class AgentOrchestrator {
           };
           this.sqlite.upsertArtifact(planArt);
           this.onArtifactCreated?.(planArt);
-          this.log(ag, 'info', `${existingPlan ? 'Updated' : 'Created'} implementation plan artifact.`);
         }
 
-        // If chat or plan mode, stop after single turn
         if (ag.mode === 'chat' || ag.mode === 'plan') {
           ag.state = 'completed';
           this.persistAndEmit(ag);
           return;
         }
 
-        // Extract XML <tool_call>, fenced tool JSON, AND bare {"tool":...} JSON calls!
         const calls = this.extractToolCalls(fullText);
         if (calls.length === 0) {
-          // Final response with no more tool calls
           ag.turnDurationMs = Date.now() - turnStart;
           ag.steps = ag.steps.map((s) => (s.status === 'in_progress' || s.status === 'pending' ? { ...s, status: 'done' } : s));
           if (ag.diffs.length > turnDiffsBefore) {
@@ -580,7 +662,6 @@ export class AgentOrchestrator {
           }
           ag.state = 'completed';
           this.persistAndEmit(ag);
-          this.log(ag, 'success', `Completed task.`);
           return;
         }
 
@@ -603,7 +684,6 @@ export class AgentOrchestrator {
             msgObj.toolCalls = [...(msgObj.toolCalls || []), record];
           }
 
-          // Check per-conversation execution policy (normalize legacy 'always-proceed' -> 'turbo')
           const rawPolicy = (ag.executionPolicy || settings.executionPolicy || 'request-review') as string;
           const policy: ExecutionPolicy = rawPolicy === 'always-proceed' ? 'turbo' : (rawPolicy as ExecutionPolicy);
           const isTurbo = policy === 'turbo';
@@ -640,7 +720,6 @@ export class AgentOrchestrator {
             };
             ag.pendingApproval = approval;
             this.persistAndEmit(ag);
-            this.log(ag, 'warn', `Waiting approval for ${call.tool}: ${approval.summary}`);
 
             const approved = await new Promise<boolean>((resolve) => {
               this.approvalWaiters.set(approval.id, resolve);
@@ -659,7 +738,6 @@ export class AgentOrchestrator {
           record.status = 'running';
           ag.state = 'running_tools';
           this.persistAndEmit(ag);
-          this.log(ag, 'tool', `Running ${call.tool}: ${this.summarizeToolCall(call.tool, call.args)}`);
 
           const result = await this.toolExecutor.execute(call.tool, call.args, {
             agentId: ag.id,
@@ -709,14 +787,12 @@ export class AgentOrchestrator {
           content: toolMsgText,
           createdAt: Date.now(),
         });
-        history.push({ role: 'user', content: `[TOOL RESULTS]\n${toolMsgText}\n\nContinue solving the task using more <tool_call> blocks if needed, or provide your final summary.` });
+        history.push({ role: 'user', content: `[TOOL RESULTS]\n${toolMsgText}\n\nContinue solving the task using more <tool_call> blocks if needed, or provide your final clean Markdown summary.` });
         ag.state = 'reviewing';
         this.persistAndEmit(ag);
       }
 
-      // Hit max iterations
       ag.state = 'completed';
-      this.log(ag, 'warn', `Reached max iterations (${maxIterations}).`);
       this.persistAndEmit(ag);
     } catch (err) {
       if (ctrl.abort.signal.aborted) {
@@ -754,7 +830,6 @@ export class AgentOrchestrator {
     };
     parent.subagents = [...(parent.subagents || []), sub];
     this.persistAndEmit(parent);
-    this.log(parent, 'info', `Spawned subagent "${role}": ${task.slice(0, 80)}`);
 
     try {
       const wsContext = parent.workspaceRoot
@@ -769,9 +844,11 @@ export class AgentOrchestrator {
           })).output.slice(0, 4000)
         : '(no workspace open)';
 
+      const useModel = parent.model === 'auto' ? 'qwen2.5-coder:7b' : parent.model;
+      const useProv = parent.model === 'auto' ? 'ollama' : parent.provider;
       const reply = await this.providerRouter.chat(
-        parent.provider,
-        parent.model,
+        useProv,
+        useModel,
         [
           {
             role: 'system',
@@ -794,7 +871,7 @@ export class AgentOrchestrator {
     }
   }
 
-  private buildSystemPrompt(ag: AgentRecord): string {
+  private buildSystemPrompt(ag: AgentRecord, goalMode = false): string {
     const settings = this.sqlite.getSettings();
     const activeSkills = (settings.skills || [])
       .filter((s) => s.enabled)
@@ -803,6 +880,10 @@ export class AgentOrchestrator {
 
     const rulesBlock = settings.customRules?.trim()
       ? `\nUser Rules:\n${settings.customRules.trim()}\n`
+      : '';
+
+    const goalBlock = goalMode
+      ? `\nGOAL MODE ACTIVE (/goal): Do NOT stop early. Break the task into steps, execute all required file creation/edits, run verification commands or tests via execute_terminal / run_tests, fix any errors discovered, and only conclude once the entire goal is verified.`
       : '';
 
     const toolInstructions =
@@ -833,37 +914,32 @@ For complex tasks, optionally start with:
 <plan>Concise markdown implementation plan</plan>
 <steps>[{"title":"Inspect project","status":"in_progress"},{"title":"Create files","status":"pending"}]</steps>
 
-CRITICAL: Do NOT just paste code in chat when asked to create or edit files — actually call write_file / edit_file! Output plain JSON inside <tool_call>...</tool_call> (escape newlines as \\n inside JSON strings). When done, summarize what you changed without any <tool_call> tags.`
+CRITICAL: Do NOT just paste code in chat when asked to create or edit files — actually call write_file / edit_file! Output plain JSON inside <tool_call>...</tool_call> (escape newlines as \\n inside JSON strings). Format your final user-facing explanation cleanly with Markdown headings, bold text, bullet points, or tables.`
         : ag.mode === 'plan'
         ? `You are in PLAN mode. Analyze the request and output a structured implementation plan wrapped in <plan>...</plan> and checklist in <steps>[...]</steps>. Do NOT emit <tool_call> tags.`
-        : `You are in CHAT mode inside MinhPhe studio (Antigravity IDE). Answer concisely and helpfully. Do NOT emit <tool_call> tags.`;
+        : `You are in CHAT mode inside MinhPhe studio. Answer concisely using clean Markdown. Do NOT emit <tool_call> tags.`;
 
-    return `You are "${ag.name}", an AI software engineering agent inside MinhPhe studio (Antigravity IDE).
+    return `You are "${ag.name}", an AI software engineering & knowledge agent inside MinhPhe studio.
 Active workspace root: ${ag.workspaceRoot || '(none opened yet)'}
 Active skills:
 ${activeSkills || '- Standard software engineering best practices.'}
-${rulesBlock}
+${rulesBlock}${goalBlock}
 ${toolInstructions}`;
   }
 
   public cleanAssistantDisplayContent(rawText: string, streaming = false): string {
     let text = rawText;
-    // Strip closed XML metadata / tool tags
     text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
     text = text.replace(/<plan>[\s\S]*?<\/plan>/gi, '');
     text = text.replace(/<steps>[\s\S]*?<\/steps>/gi, '');
     text = text.replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '');
-    // While streaming, hide incomplete trailing tags
     if (streaming) {
       text = text.replace(/<(?:think|plan|steps|tool_call)[\s\S]*$/i, '');
     }
-    // Strip fenced JSON tool-call blocks
     text = text.replace(/```(?:json)?\s*\{\s*"tool"\s*:\s*"[a-z_]+"[\s\S]*?\}\s*```/gi, '');
-    // Strip bare JSON tool-call objects emitted without XML tags
     text = text.replace(/\{\s*"tool"\s*:\s*"([a-z_]+)"(?:\s*,\s*"args"\s*:\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})?\s*\}/gi, (full, toolName) => {
       return VALID_TOOLS.has(toolName as ToolName) ? '' : full;
     });
-    // Clean up stray closing tags left over by small local models
     text = text.replace(/<\/?(?:think|plan|steps|tool_call)>/gi, '');
     text = text.replace(/\n{3,}/g, '\n\n');
     return text.trim();
@@ -881,7 +957,6 @@ ${toolInstructions}`;
       out.push({ tool: tool as ToolName, args: safeArgs });
     };
 
-    // 1. Standard XML <tool_call>...</tool_call>
     const regex = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
     let m: RegExpExecArray | null;
     while ((m = regex.exec(text)) !== null) {
@@ -894,7 +969,6 @@ ${toolInstructions}`;
       }
     }
 
-    // 2. Fenced JSON tool blocks or bare balanced {"tool":"...","args":{...}} objects
     if (out.length === 0) {
       const startRe = /\{\s*"tool"\s*:\s*"/g;
       let sm: RegExpExecArray | null;
@@ -927,7 +1001,7 @@ ${toolInstructions}`;
                 const parsed = JSON.parse(candidate) as { tool?: string; args?: Record<string, unknown> };
                 pushCall(parsed.tool, parsed.args);
               } catch {
-                // ignore non-parseable slice
+                // ignore
               }
               break;
             }
@@ -982,16 +1056,14 @@ ${toolInstructions}`;
   }
 
   private log(ag: AgentRecord, level: AgentLogEntry['level'], message: string): void {
-    const entry: AgentLogEntry = {
+    this.sqlite.appendLog({
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       agentId: ag.id,
       agentName: ag.name,
       level,
       message,
       timestamp: Date.now(),
-    };
-    this.sqlite.appendLog(entry);
-    this.onLogCb?.(entry);
+    });
   }
 
   private emit(ag: AgentRecord): void {

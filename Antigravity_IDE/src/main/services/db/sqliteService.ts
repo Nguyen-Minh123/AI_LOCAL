@@ -23,7 +23,6 @@ interface DatabaseSyncLike {
   close: () => void;
 }
 
-// Electron 35 bundles Node 22.16 which includes built-in node:sqlite (DatabaseSync)
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (filePath: string) => DatabaseSyncLike;
@@ -90,10 +89,6 @@ export class SqliteService {
         message TEXT NOT NULL,
         timestamp INTEGER NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS recent_workspaces (
-        path TEXT PRIMARY KEY,
-        last_opened INTEGER NOT NULL
-      );
       CREATE TABLE IF NOT EXISTS projects (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -131,6 +126,12 @@ export class SqliteService {
         // Ignore malformed row
       }
     }
+    if ((merged.theme as string) === 'oled-black' || (merged.theme !== 'light' && merged.theme !== 'antigravity-dark')) {
+      merged.theme = 'antigravity-dark';
+    }
+    if ((merged.executionPolicy as string) === 'always-proceed') {
+      merged.executionPolicy = 'turbo';
+    }
     return merged;
   }
 
@@ -162,20 +163,6 @@ export class SqliteService {
       is_plain: Number(row.is_plain ?? 0),
       updated_at: Number(row.updated_at ?? 0),
     };
-  }
-
-  public listCredentials(): CredentialRow[] {
-    const db = this.ensure();
-    return db
-      .prepare('SELECT provider, encrypted_key, base_url, is_plain, updated_at FROM credentials')
-      .all()
-      .map((row) => ({
-        provider: String(row.provider) as ProviderId,
-        encrypted_key: String(row.encrypted_key),
-        base_url: String(row.base_url ?? ''),
-        is_plain: Number(row.is_plain ?? 0),
-        updated_at: Number(row.updated_at ?? 0),
-      }));
   }
 
   public saveCredential(provider: ProviderId, encryptedKey: string, baseUrl: string, isPlain: boolean): void {
@@ -280,17 +267,6 @@ export class SqliteService {
     return out;
   }
 
-  public getArtifact(id: string): ArtifactRecord | null {
-    const db = this.ensure();
-    const row = db.prepare('SELECT data_json FROM artifacts WHERE id = ?').get(id);
-    if (!row) return null;
-    try {
-      return JSON.parse(String(row.data_json)) as ArtifactRecord;
-    } catch {
-      return null;
-    }
-  }
-
   public deleteArtifact(id: string): void {
     const db = this.ensure();
     db.prepare('DELETE FROM artifacts WHERE id = ?').run(id);
@@ -302,51 +278,11 @@ export class SqliteService {
       INSERT INTO execution_logs (id, agent_id, agent_name, level, message, timestamp)
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(entry.id, entry.agentId, entry.agentName, entry.level, entry.message.slice(0, 2000), entry.timestamp);
-    // Keep table bounded
     db.prepare(`
       DELETE FROM execution_logs WHERE id NOT IN (
-        SELECT id FROM execution_logs ORDER BY timestamp DESC LIMIT 1000
+        SELECT id FROM execution_logs ORDER BY timestamp DESC LIMIT 600
       )
     `).run();
-  }
-
-  public listLogs(agentId?: string): AgentLogEntry[] {
-    const db = this.ensure();
-    const rows = agentId
-      ? db
-          .prepare('SELECT id, agent_id, agent_name, level, message, timestamp FROM execution_logs WHERE agent_id = ? ORDER BY timestamp DESC LIMIT 300')
-          .all(agentId)
-      : db
-          .prepare('SELECT id, agent_id, agent_name, level, message, timestamp FROM execution_logs ORDER BY timestamp DESC LIMIT 300')
-          .all();
-    return rows
-      .map((r) => ({
-        id: String(r.id),
-        agentId: String(r.agent_id),
-        agentName: String(r.agent_name),
-        level: String(r.level) as AgentLogEntry['level'],
-        message: String(r.message),
-        timestamp: Number(r.timestamp),
-      }))
-      .reverse();
-  }
-
-  public recordRecentWorkspace(wsPath: string): void {
-    const db = this.ensure();
-    db.prepare(`
-      INSERT INTO recent_workspaces (path, last_opened)
-      VALUES (?, ?)
-      ON CONFLICT(path) DO UPDATE SET last_opened = excluded.last_opened
-    `).run(wsPath, Date.now());
-  }
-
-  public listRecentWorkspaces(): string[] {
-    const db = this.ensure();
-    return db
-      .prepare('SELECT path FROM recent_workspaces ORDER BY last_opened DESC LIMIT 12')
-      .all()
-      .map((r) => String(r.path))
-      .filter((p) => fs.existsSync(p));
   }
 
   public upsertProject(project: ProjectRecord): void {
@@ -367,8 +303,7 @@ export class SqliteService {
     const out: ProjectRecord[] = [];
     for (const r of rows) {
       try {
-        const p = JSON.parse(String(r.data_json)) as ProjectRecord;
-        out.push(p);
+        out.push(JSON.parse(String(r.data_json)) as ProjectRecord);
       } catch {
         // skip
       }

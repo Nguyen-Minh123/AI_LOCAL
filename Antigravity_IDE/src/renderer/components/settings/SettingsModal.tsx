@@ -67,9 +67,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4" onClick={onClose}>
       <div
-        className="w-full max-w-3xl h-[560px] bg-ide-panel border border-ide-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="anim-pop w-full max-w-3xl h-[560px] bg-ide-panel border border-ide-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="h-12 px-5 border-b border-ide-border bg-ide-bg flex items-center justify-between shrink-0">
@@ -99,7 +99,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <div className="flex-1 overflow-y-auto p-6 space-y-4 selectable">
             {savedNotice && (
-              <div className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[12px] flex items-center gap-1.5">
+              <div className="px-3 py-2 rounded-xl bg-ide-bg border border-ide-border text-ide-text text-[12px] flex items-center gap-1.5">
                 <Check className="w-3.5 h-3.5" /> {savedNotice}
               </div>
             )}
@@ -107,15 +107,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {tab === 'general' && (
               <div className="space-y-4">
                 <div>
-                  <label className="block text-[12px] font-medium mb-1.5">{lang === 'vi' ? 'Chủ đề (Theme)' : 'Appearance'}</label>
+                  <label className="block text-[12px] font-medium mb-1.5">{lang === 'vi' ? 'Chủ đề 2 tông Trắng – Đen' : 'Monochrome Theme'}</label>
                   <select
                     value={settings.theme}
                     onChange={(e) => onUpdateSettings({ theme: e.target.value as ThemeId })}
                     className="w-full h-9 px-3 rounded-xl bg-ide-bg border border-ide-border text-[12.5px]"
                   >
-                    <option value="antigravity-dark">Antigravity Dark (#09090B)</option>
-                    <option value="light">Antigravity Light (#FFFFFF)</option>
-                    <option value="oled-black">OLED Pure Black (#000000)</option>
+                    <option value="antigravity-dark">Monochrome Dark — Black & White (#050506)</option>
+                    <option value="light">Monochrome Light — White & Black (#FFFFFF)</option>
                   </select>
                 </div>
                 <div>
@@ -183,8 +182,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <span className="text-[12.5px] font-semibold">{PROVIDER_META[prov].label}</span>
                         {st?.hasKey ? (
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-mono text-emerald-400">{st.masked}</span>
-                            <button onClick={() => deleteKey(prov)} className="text-rose-400 hover:opacity-80">
+                            <span className="text-[11px] font-mono text-ide-text">{st.masked}</span>
+                            <button onClick={() => deleteKey(prov)} className="text-ide-muted hover:text-ide-text">
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
@@ -214,11 +213,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           value={keyInputs[prov] || ''}
                           onChange={(e) => setKeyInputs((p) => ({ ...p, [prov]: e.target.value }))}
                           placeholder={`Enter ${PROVIDER_META[prov].label} API key...`}
-                          className="flex-1 h-8 px-2.5 rounded-lg bg-ide-panel border border-ide-border text-[11.5px] outline-none focus:border-ide-accent"
+                          className="flex-1 h-8 px-2.5 rounded-lg bg-ide-panel border border-ide-border text-[11.5px] outline-none focus:border-ide-muted"
                         />
                         <button
                           onClick={() => saveKey(prov)}
-                          className="px-3.5 h-8 rounded-lg bg-white text-black font-semibold text-[11.5px]"
+                          className="px-3.5 h-8 rounded-lg btn-primary font-semibold text-[11.5px]"
                         >
                           Save
                         </button>
@@ -304,7 +303,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] mb-1">Font Size</label>
+                    <label className="block text-[12px] mb-1">Editor Font Size</label>
                     <input
                       type="number"
                       min={10}

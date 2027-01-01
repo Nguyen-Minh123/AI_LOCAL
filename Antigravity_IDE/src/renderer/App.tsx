@@ -23,6 +23,7 @@ import { AutomationsPage } from './components/pages/AutomationsPage';
 import { PluginsPage } from './components/pages/PluginsPage';
 import { SearchModal } from './components/layout/SearchModal';
 import { SettingsModal } from './components/settings/SettingsModal';
+import { normPath } from './utils/paths';
 
 function dedupeConversations(list: AgentRecord[]): AgentRecord[] {
   const map = new Map<string, AgentRecord>();
@@ -43,13 +44,34 @@ function dedupeProjects(list: ProjectRecord[]): ProjectRecord[] {
   const seen = new Set<string>();
   const out: ProjectRecord[] = [];
   for (const p of list) {
-    const key = (p.rootPath || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+    const key = normPath(p.rootPath);
     if (!key || seen.has(key)) continue;
     seen.add(key);
     out.push(p);
   }
   return out;
 }
+
+const EXT_FOR_LANG: Record<string, string> = {
+  typescript: 'ts',
+  tsx: 'tsx',
+  javascript: 'js',
+  jsx: 'jsx',
+  python: 'py',
+  html: 'html',
+  css: 'css',
+  json: 'json',
+  sql: 'sql',
+  csharp: 'cs',
+  cpp: 'cpp',
+  rust: 'rs',
+  go: 'go',
+  powershell: 'ps1',
+  ps1: 'ps1',
+  bash: 'sh',
+  sh: 'sh',
+  markdown: 'md',
+};
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -68,7 +90,6 @@ export const App: React.FC = () => {
   const [gitCounts, setGitCounts] = useState({ add: 0, del: 0 });
   const [maximized, setMaximized] = useState(false);
 
-  // Navigation & layout
   const [activePage, setActivePage] = useState<MainPage>('chat');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState(258);
@@ -85,6 +106,7 @@ export const App: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reviewComments, setReviewComments] = useState<DiffLineComment[]>([]);
   const [draftInjection, setDraftInjection] = useState<string | null>(null);
+  const [saveSnippetModal, setSaveSnippetModal] = useState<{ code: string; filename: string } | null>(null);
 
   const dragRef = useRef<{ kind: 'sidebar' | 'sidepanel'; startX: number; startSize: number } | null>(null);
 
@@ -110,44 +132,75 @@ export const App: React.FC = () => {
     setFileTree(t);
   }, []);
 
-  const selectProject = useCallback(async (rootPath: string, openFilesTab = true) => {
-    const res = await window.antigravity.fs.openWorkspace(rootPath);
-    if (!res.ok) return;
-    setWorkspaceRoot(res.root);
-    setFileTree(res.tree);
-    try {
-      const existingProjs = await window.antigravity.projects.list();
-      if (!existingProjs.some((p) => p.rootPath.toLowerCase() === res.root.toLowerCase())) {
-        await window.antigravity.projects.create(res.root);
+  const openSideTab = useCallback((tab: Omit<SidePanelTab, 'id'>) => {
+    setSidePanelOpen(true);
+    setSideTabs((prev) => {
+      const existing = prev.find(
+        (t) =>
+          (tab.kind === 'review' && t.kind === 'review') ||
+          (tab.kind === 'terminal' && t.kind === 'terminal') ||
+          (tab.kind === 'artifact' && t.kind === 'artifact' && t.artifact?.id === tab.artifact?.id) ||
+          (tab.kind === 'browser' && t.kind === 'browser')
+      );
+      if (existing) {
+        setActiveSideTabId(existing.id);
+        return prev.map((t) =>
+          t.id === existing.id
+            ? {
+                ...t,
+                url: tab.url ?? t.url,
+                terminalCmd: tab.terminalCmd ?? t.terminalCmd,
+              }
+            : t
+        );
       }
-      setProjects(dedupeProjects(await window.antigravity.projects.list()));
-    } catch {
-      // ignore
-    }
-    try {
-      setArtifacts(await window.antigravity.artifacts.list(res.root));
-    } catch {
-      // ignore
-    }
-    if (openFilesTab) {
-      setSidePanelOpen(true);
-      setSideTabs((prev) => {
-        const existing = prev.find((t) => t.kind === 'files');
-        if (existing) {
-          setActiveSideTabId(existing.id);
-          return prev;
+      const next: SidePanelTab = { ...tab, id: `stab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` };
+      setActiveSideTabId(next.id);
+      return [...prev, next];
+    });
+  }, []);
+
+  const selectProject = useCallback(
+    async (rootPath: string, openFilesTab = true) => {
+      const res = await window.antigravity.fs.openWorkspace(rootPath);
+      if (!res.ok) return;
+      setWorkspaceRoot(res.root);
+      setFileTree(res.tree);
+      try {
+        const existingProjs = await window.antigravity.projects.list();
+        if (!existingProjs.some((p) => normPath(p.rootPath) === normPath(res.root))) {
+          await window.antigravity.projects.create(res.root);
         }
-        const next: SidePanelTab = {
-          id: `stab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          kind: 'files',
-          title: 'Files',
-        };
-        setActiveSideTabId(next.id);
-        return [...prev, next];
-      });
-    }
-    refreshStatus();
-  }, [refreshStatus]);
+        setProjects(dedupeProjects(await window.antigravity.projects.list()));
+      } catch {
+        // ignore
+      }
+      try {
+        setArtifacts(await window.antigravity.artifacts.list(res.root));
+      } catch {
+        // ignore
+      }
+      if (openFilesTab) {
+        setSidePanelOpen(true);
+        setSideTabs((prev) => {
+          const existing = prev.find((t) => t.kind === 'files');
+          if (existing) {
+            setActiveSideTabId(existing.id);
+            return prev;
+          }
+          const next: SidePanelTab = {
+            id: `stab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            kind: 'files',
+            title: 'Files',
+          };
+          setActiveSideTabId(next.id);
+          return [...prev, next];
+        });
+      }
+      refreshStatus();
+    },
+    [refreshStatus]
+  );
 
   const handlePickFolder = useCallback(async () => {
     const picked = await window.antigravity.fs.pickFolder();
@@ -156,7 +209,6 @@ export const App: React.FC = () => {
     }
   }, [selectProject]);
 
-  // Initial hydration
   useEffect(() => {
     const init = async () => {
       const [cfg, projList, convList, autoList, isMax] = await Promise.all([
@@ -185,7 +237,7 @@ export const App: React.FC = () => {
         } catch {
           // ignore
         }
-        if (!projList.some((p) => p.rootPath.toLowerCase() === cfg.lastWorkspace.toLowerCase())) {
+        if (!projList.some((p) => normPath(p.rootPath) === normPath(cfg.lastWorkspace))) {
           const p = await window.antigravity.projects.create(cfg.lastWorkspace);
           setProjects((prev) => dedupeProjects([p, ...prev]));
         }
@@ -217,28 +269,6 @@ export const App: React.FC = () => {
     return () => clearInterval(timer);
   }, [refreshStatus]);
 
-  // Helper to open/focus a tab in the Side Panel
-  const openSideTab = useCallback((tab: Omit<SidePanelTab, 'id'>) => {
-    setSidePanelOpen(true);
-    setSideTabs((prev) => {
-      // Reuse singleton review/browser/artifact tabs when identical
-      const existing = prev.find(
-        (t) =>
-          (tab.kind === 'review' && t.kind === 'review') ||
-          (tab.kind === 'artifact' && t.kind === 'artifact' && t.artifact?.id === tab.artifact?.id) ||
-          (tab.kind === 'browser' && t.kind === 'browser' && t.url === tab.url)
-      );
-      if (existing) {
-        setActiveSideTabId(existing.id);
-        return prev;
-      }
-      const next: SidePanelTab = { ...tab, id: `stab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` };
-      setActiveSideTabId(next.id);
-      return [...prev, next];
-    });
-  }, []);
-
-  // IPC event subscriptions
   useEffect(() => {
     const offs = [
       window.antigravity.window.onMaximizedChange(setMaximized),
@@ -273,7 +303,6 @@ export const App: React.FC = () => {
     return () => offs.forEach((fn) => fn());
   }, [refreshTree, activeConvId, splitConvId, openSideTab]);
 
-  // Drag splitters
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       const d = dragRef.current;
@@ -296,7 +325,6 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Global keyboard shortcuts matching Antigravity App
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -321,11 +349,14 @@ export const App: React.FC = () => {
       } else if (mod && e.key.toLowerCase() === 'j') {
         e.preventDefault();
         openSideTab({ kind: 'terminal', title: 'Terminal' });
+      } else if (mod && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        newConversation();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openSideTab, sidePanelOpen]);
+  }, [openSideTab, sidePanelOpen, workspaceRoot, settings]);
 
   const updateSettings = useCallback(async (partial: Partial<AppSettings>) => {
     const next = await window.antigravity.settings.update(partial);
@@ -339,14 +370,14 @@ export const App: React.FC = () => {
     setNavHistory((prev) => [...prev.slice(0, navIdx + 1), id]);
     setNavIdx((v) => v + 1);
     const target = conversations.find((c) => c.id === id);
-    if (target?.workspaceRoot && target.workspaceRoot.toLowerCase() !== workspaceRoot.toLowerCase()) {
+    if (target?.workspaceRoot && normPath(target.workspaceRoot) !== normPath(workspaceRoot)) {
       selectProject(target.workspaceRoot, false);
     }
   };
 
   const newConversation = async (projRoot?: string) => {
     const targetRoot = projRoot !== undefined ? projRoot : workspaceRoot;
-    const proj = projects.find((p) => p.rootPath.toLowerCase() === (targetRoot || '').toLowerCase());
+    const proj = projects.find((p) => normPath(p.rootPath) === normPath(targetRoot));
     const conv = await window.antigravity.agents.create({
       name: 'New Conversation',
       provider: settings.defaultProvider,
@@ -359,7 +390,7 @@ export const App: React.FC = () => {
     setActivePage('chat');
     setNavHistory((prev) => [...prev.slice(0, navIdx + 1), conv.id]);
     setNavIdx((v) => v + 1);
-    if (targetRoot && targetRoot.toLowerCase() !== workspaceRoot.toLowerCase()) {
+    if (targetRoot && normPath(targetRoot) !== normPath(workspaceRoot)) {
       await selectProject(targetRoot, false);
     }
   };
@@ -367,16 +398,21 @@ export const App: React.FC = () => {
   const activeConv = conversations.find((c) => c.id === activeConvId) || conversations[0] || null;
   const splitConv = splitConvId ? conversations.find((c) => c.id === splitConvId) || null : null;
   const activeProject = projects.find(
-    (p) => p.rootPath.toLowerCase() === ((activeConv?.workspaceRoot || workspaceRoot) || '').toLowerCase()
+    (p) => normPath(p.rootPath) === normPath(activeConv?.workspaceRoot || workspaceRoot)
   );
   const effectiveDefaultPolicy: ExecutionPolicy =
-    activeProject?.executionPolicy ||
-    ((settings.executionPolicy as string) === 'always-proceed' ? 'turbo' : settings.executionPolicy);
+    activeProject?.executionPolicy || settings.executionPolicy;
 
   const sendToConversation = async (
     targetConv: AgentRecord | null,
     content: string,
-    opts: { attachments: ChatAttachment[]; provider: ProviderId; model: string; executionPolicy: ExecutionPolicy }
+    opts: {
+      attachments: ChatAttachment[];
+      provider: ProviderId;
+      model: string;
+      executionPolicy: ExecutionPolicy;
+      goalMode?: boolean;
+    }
   ) => {
     let conv = targetConv;
     if (!conv) {
@@ -396,6 +432,37 @@ export const App: React.FC = () => {
       model: opts.model,
       executionPolicy: opts.executionPolicy,
       mode: opts.executionPolicy === 'plan-only' ? 'plan' : 'agent',
+      goalMode: opts.goalMode,
+    });
+  };
+
+  const exportConversationMarkdown = async (conv: AgentRecord | null) => {
+    if (!conv) return;
+    const lines = [
+      `# ${conv.name}`,
+      `- Project: \`${conv.workspaceRoot || 'None'}\``,
+      `- Model: \`${conv.provider}:${conv.model}\``,
+      `- Exported: ${new Date().toLocaleString()}`,
+      '',
+      ...conv.messages
+        .filter((m) => m.role === 'user' || m.role === 'assistant')
+        .map((m) => `## ${m.role === 'user' ? 'User' : 'Assistant'}\n\n${m.content}\n`),
+    ];
+    await window.antigravity.fs.exportMarkdown(conv.name, lines.join('\n'));
+  };
+
+  const handlePreviewHtml = async (html: string) => {
+    if (workspaceRoot) {
+      const r = await window.antigravity.fs.writeFile('_preview.html', html);
+      if (r.ok) {
+        openSideTab({ kind: 'browser', title: 'Preview HTML', url: `${previewUrl}/_preview.html?t=${Date.now()}` });
+        return;
+      }
+    }
+    openSideTab({
+      kind: 'browser',
+      title: 'Preview HTML',
+      url: `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
     });
   };
 
@@ -412,6 +479,11 @@ export const App: React.FC = () => {
       return next;
     });
   };
+
+  const agentBusy = Boolean(
+    activeConv &&
+      ['working', 'planning', 'running_tools', 'waiting_approval', 'reviewing'].includes(activeConv.state)
+  );
 
   return (
     <div className="h-screen w-screen flex flex-col bg-ide-editor text-ide-text overflow-hidden">
@@ -463,9 +535,12 @@ export const App: React.FC = () => {
         }}
         onSplitRight={() => {
           if (!activeConv) return;
-          if (splitConvId) setSplitConvId(null);
-          else setSplitConvId(activeConv.id);
+          setSplitConvId((prev) => (prev ? null : activeConv.id));
         }}
+        onCompactConversation={async () => {
+          if (activeConv) await window.antigravity.agents.compact(activeConv.id);
+        }}
+        onExportConversation={() => exportConversationMarkdown(activeConv)}
         onDeleteConversation={async () => {
           if (!activeConv) return;
           await window.antigravity.agents.delete(activeConv.id);
@@ -535,7 +610,6 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* Main Center Surface */}
         {activePage === 'automations' ? (
           <AutomationsPage
             automations={automations}
@@ -573,6 +647,7 @@ export const App: React.FC = () => {
           <div className="flex-1 flex min-w-0 h-full overflow-hidden">
             <ChatCanvas
               conversation={activeConv}
+              conversations={conversations}
               artifacts={artifacts}
               models={models}
               workspaceRoot={workspaceRoot}
@@ -581,6 +656,18 @@ export const App: React.FC = () => {
               reviewComments={reviewComments}
               onClearReviewComment={(id) => setReviewComments((p) => p.filter((c) => c.id !== id))}
               onSendMessage={(content, opts) => sendToConversation(activeConv, content, opts)}
+              onEditAndResend={(msgId, nextText, opts) => {
+                if (activeConv) window.antigravity.agents.editAndResend(activeConv.id, msgId, nextText, opts);
+              }}
+              onCompact={() => {
+                if (activeConv) window.antigravity.agents.compact(activeConv.id);
+              }}
+              onClearMessages={() => {
+                if (activeConv) window.antigravity.agents.clearMessages(activeConv.id);
+              }}
+              onExportMarkdown={() => exportConversationMarkdown(activeConv)}
+              onPause={() => activeConv && window.antigravity.agents.pause(activeConv.id)}
+              onResume={() => activeConv && window.antigravity.agents.resume(activeConv.id)}
               onStop={() => activeConv && window.antigravity.agents.stop(activeConv.id)}
               onResolveApproval={(aprId, ok) => window.antigravity.agents.resolveApproval(aprId, ok)}
               onOpenArtifact={(art) => openSideTab({ kind: 'artifact', title: art.title.slice(0, 24), artifact: art })}
@@ -594,8 +681,10 @@ export const App: React.FC = () => {
               }
               onOpenReview={() => openSideTab({ kind: 'review', title: 'Review' })}
               onOpenFiles={() => openSideTab({ kind: 'files', title: 'Files' })}
-              onOpenTerminal={() => openSideTab({ kind: 'terminal', title: 'Terminal' })}
-              onOpenBrowser={() => openSideTab({ kind: 'browser', title: 'Browser', url: settings.browserHomeUrl || previewUrl })}
+              onOpenTerminal={(cmd) => openSideTab({ kind: 'terminal', title: 'Terminal', terminalCmd: cmd })}
+              onOpenBrowser={(url) =>
+                openSideTab({ kind: 'browser', title: 'Browser', url: url || settings.browserHomeUrl || previewUrl })
+              }
               onOpenAutomations={() => setActivePage('automations')}
               onOpenPlugins={() => setActivePage('plugins')}
               onPickFolder={handlePickFolder}
@@ -605,8 +694,12 @@ export const App: React.FC = () => {
                 if (forked) selectConversation(forked.id);
               }}
               onOpenCodeSnippet={(code, lang) =>
-                openSideTab({ kind: 'code', title: `snippet.${lang}`, codeContent: code, codeLang: lang })
+                openSideTab({ kind: 'code', title: `snippet.${EXT_FOR_LANG[lang] || lang}`, codeContent: code, codeLang: lang })
               }
+              onSaveCodeToFile={(code, lang) =>
+                setSaveSnippetModal({ code, filename: `snippet.${EXT_FOR_LANG[lang] || 'txt'}` })
+              }
+              onPreviewHtmlSnippet={handlePreviewHtml}
               defaultProvider={settings.defaultProvider}
               defaultModel={settings.defaultModel}
               defaultPolicy={effectiveDefaultPolicy}
@@ -636,7 +729,6 @@ export const App: React.FC = () => {
               }
             />
 
-            {/* Optional Split Conversation Pane */}
             {splitConv && (
               <div className="w-1/2 border-l border-ide-border h-full flex flex-col min-w-0">
                 <div className="h-8 px-3 bg-ide-bg border-b border-ide-border flex items-center justify-between text-[11.5px]">
@@ -648,6 +740,7 @@ export const App: React.FC = () => {
                 <div className="flex-1 min-h-0">
                   <ChatCanvas
                     conversation={splitConv}
+                    conversations={conversations}
                     artifacts={artifacts}
                     models={models}
                     workspaceRoot={workspaceRoot}
@@ -656,21 +749,35 @@ export const App: React.FC = () => {
                     reviewComments={[]}
                     onClearReviewComment={() => {}}
                     onSendMessage={(content, opts) => sendToConversation(splitConv, content, opts)}
+                    onEditAndResend={(msgId, nextText, opts) =>
+                      window.antigravity.agents.editAndResend(splitConv.id, msgId, nextText, opts)
+                    }
+                    onCompact={() => window.antigravity.agents.compact(splitConv.id)}
+                    onClearMessages={() => window.antigravity.agents.clearMessages(splitConv.id)}
+                    onExportMarkdown={() => exportConversationMarkdown(splitConv)}
+                    onPause={() => window.antigravity.agents.pause(splitConv.id)}
+                    onResume={() => window.antigravity.agents.resume(splitConv.id)}
                     onStop={() => window.antigravity.agents.stop(splitConv.id)}
                     onResolveApproval={(aprId, ok) => window.antigravity.agents.resolveApproval(aprId, ok)}
                     onOpenArtifact={(art) => openSideTab({ kind: 'artifact', title: art.title.slice(0, 24), artifact: art })}
                     onProceedPlan={() => {}}
                     onOpenReview={() => openSideTab({ kind: 'review', title: 'Review' })}
                     onOpenFiles={() => openSideTab({ kind: 'files', title: 'Files' })}
-                    onOpenTerminal={() => openSideTab({ kind: 'terminal', title: 'Terminal' })}
-                    onOpenBrowser={() => openSideTab({ kind: 'browser', title: 'Browser', url: settings.browserHomeUrl || previewUrl })}
+                    onOpenTerminal={(cmd) => openSideTab({ kind: 'terminal', title: 'Terminal', terminalCmd: cmd })}
+                    onOpenBrowser={(url) =>
+                      openSideTab({ kind: 'browser', title: 'Browser', url: url || settings.browserHomeUrl || previewUrl })
+                    }
                     onOpenAutomations={() => setActivePage('automations')}
                     onOpenPlugins={() => setActivePage('plugins')}
                     onPickFolder={handlePickFolder}
                     onForkAt={() => {}}
                     onOpenCodeSnippet={(code, lang) =>
-                      openSideTab({ kind: 'code', title: `snippet.${lang}`, codeContent: code, codeLang: lang })
+                      openSideTab({ kind: 'code', title: `snippet.${EXT_FOR_LANG[lang] || lang}`, codeContent: code, codeLang: lang })
                     }
+                    onSaveCodeToFile={(code, lang) =>
+                      setSaveSnippetModal({ code, filename: `snippet.${EXT_FOR_LANG[lang] || 'txt'}` })
+                    }
+                    onPreviewHtmlSnippet={handlePreviewHtml}
                     defaultProvider={settings.defaultProvider}
                     defaultModel={settings.defaultModel}
                     defaultPolicy={settings.executionPolicy}
@@ -705,6 +812,7 @@ export const App: React.FC = () => {
           settings={settings}
           language={settings.language}
           previewUrl={previewUrl}
+          agentBusy={agentBusy}
           onSelectTab={setActiveSideTabId}
           onCloseTab={handleCloseSideTab}
           onNewTab={() => openSideTab({ kind: 'newtab', title: 'New Tab' })}
@@ -723,9 +831,78 @@ export const App: React.FC = () => {
             )
           }
           onQuoteToChat={(text) => setDraftInjection(text)}
+          onQuickPrompt={(promptText) =>
+            sendToConversation(activeConv, promptText, {
+              attachments: [],
+              provider: activeConv?.provider || settings.defaultProvider,
+              model: activeConv?.model || settings.defaultModel,
+              executionPolicy: activeConv?.executionPolicy || effectiveDefaultPolicy,
+            })
+          }
           onPickFolder={handlePickFolder}
+          onRefreshTree={refreshTree}
         />
       </div>
+
+      {/* Inline Save Code Snippet to Project Modal */}
+      {saveSnippetModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => setSaveSnippetModal(null)}
+        >
+          <div
+            className="anim-pop w-full max-w-md bg-ide-panel border border-ide-border rounded-2xl shadow-2xl p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[13.5px] font-semibold text-ide-text">
+              {settings.language === 'vi' ? 'Lưu đoạn mã vào dự án' : 'Save Code Block to Project'}
+            </div>
+            <input
+              autoFocus
+              value={saveSnippetModal.filename}
+              onChange={(e) => setSaveSnippetModal((p) => (p ? { ...p, filename: e.target.value } : null))}
+              onKeyDown={async (e) => {
+                if (e.key === 'Enter' && saveSnippetModal.filename.trim()) {
+                  const fp = saveSnippetModal.filename.trim();
+                  const r = await window.antigravity.fs.writeFile(fp, saveSnippetModal.code);
+                  setSaveSnippetModal(null);
+                  if (r.ok) {
+                    await refreshTree();
+                    openSideTab({ kind: 'files', title: 'Files', filePath: fp });
+                  }
+                } else if (e.key === 'Escape') {
+                  setSaveSnippetModal(null);
+                }
+              }}
+              placeholder="src/example.ts"
+              className="w-full h-9 px-3 rounded-xl bg-ide-bg border border-ide-border text-[13px] text-ide-text outline-none focus:border-ide-muted"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setSaveSnippetModal(null)}
+                className="px-3 h-8 rounded-xl bg-ide-bg border border-ide-border text-[12px]"
+              >
+                {settings.language === 'vi' ? 'Hủy' : 'Cancel'}
+              </button>
+              <button
+                onClick={async () => {
+                  const fp = saveSnippetModal.filename.trim();
+                  if (!fp) return;
+                  const r = await window.antigravity.fs.writeFile(fp, saveSnippetModal.code);
+                  setSaveSnippetModal(null);
+                  if (r.ok) {
+                    await refreshTree();
+                    openSideTab({ kind: 'files', title: 'Files', filePath: fp });
+                  }
+                }}
+                className="px-4 h-8 rounded-xl btn-primary font-semibold text-[12px]"
+              >
+                {settings.language === 'vi' ? 'Lưu tệp' : 'Save File'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <SearchModal
         open={searchOpen}

@@ -19,41 +19,52 @@ import tsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
 
 loader.config({ monaco });
 
+// Rich colorful syntax highlighting on a pure monochrome editor canvas
 monaco.editor.defineTheme('antigravity-dark', {
   base: 'vs-dark',
   inherit: true,
   rules: [
     { token: 'comment', foreground: '6A737D', fontStyle: 'italic' },
-    { token: 'keyword', foreground: '8AB4F8' },
+    { token: 'keyword', foreground: 'C792EA' },
     { token: 'string', foreground: 'A5D6A7' },
-    { token: 'number', foreground: 'F8BBD0' },
+    { token: 'number', foreground: 'F78C6C' },
     { token: 'type', foreground: 'FFCB6B' },
+    { token: 'identifier.function', foreground: '82AAFF' },
   ],
   colors: {
-    'editor.background': '#181818',
+    'editor.background': '#09090B',
     'editor.foreground': '#E6E6E6',
-    'editorLineNumber.foreground': '#666666',
-    'editorLineNumber.activeForeground': '#E6E6E6',
-    'editor.selectionBackground': '#264F78',
-    'editor.lineHighlightBackground': '#202020',
-    'editorCursor.foreground': '#8AB4F8',
-    'editorWidget.background': '#1D1D1D',
-    'editorWidget.border': '#303030',
-    'minimap.background': '#181818',
+    'editorLineNumber.foreground': '#52525B',
+    'editorLineNumber.activeForeground': '#FAFAFA',
+    'editor.selectionBackground': '#27272A',
+    'editor.lineHighlightBackground': '#121216',
+    'editorCursor.foreground': '#FFFFFF',
+    'editorWidget.background': '#131316',
+    'editorWidget.border': '#26262C',
+    'minimap.background': '#09090B',
   },
 });
 
-monaco.editor.defineTheme('oled-black', {
-  base: 'vs-dark',
+monaco.editor.defineTheme('antigravity-light', {
+  base: 'vs',
   inherit: true,
-  rules: [],
+  rules: [
+    { token: 'comment', foreground: '6E7781', fontStyle: 'italic' },
+    { token: 'keyword', foreground: '8250DF' },
+    { token: 'string', foreground: '116329' },
+    { token: 'number', foreground: '953800' },
+    { token: 'type', foreground: '0550AE' },
+  ],
   colors: {
-    'editor.background': '#050507',
-    'editor.foreground': '#F4F4F5',
-    'editorLineNumber.foreground': '#52525B',
-    'editorLineNumber.activeForeground': '#F4F4F5',
-    'editor.lineHighlightBackground': '#111114',
-    'editorCursor.foreground': '#FFFFFF',
+    'editor.background': '#FFFFFF',
+    'editor.foreground': '#09090B',
+    'editorLineNumber.foreground': '#A1A1AA',
+    'editorLineNumber.activeForeground': '#09090B',
+    'editor.selectionBackground': '#E4E4E7',
+    'editor.lineHighlightBackground': '#FAFAFB',
+    'editorCursor.foreground': '#09090B',
+    'editorWidget.background': '#FFFFFF',
+    'editorWidget.border': '#E2E2E7',
   },
 });
 

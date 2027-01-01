@@ -24,6 +24,8 @@ import {
   ExternalLink,
   Check,
   ShieldAlert,
+  Search,
+  X,
 } from 'lucide-react';
 import {
   AgentRecord,
@@ -33,7 +35,7 @@ import {
   ProjectRecord,
   ThemeId,
 } from '@shared/types';
-import { basename } from '../../stores/ideStore';
+import { basename, normPath, relativeTime } from '../../utils/paths';
 
 export type MainPage = 'chat' | 'automations' | 'plugins';
 
@@ -66,20 +68,6 @@ interface AppLeftSidebarProps {
   language: LangCode;
   onToggleLanguage: () => void;
   onOpenSettings: () => void;
-}
-
-function relativeTime(ts: number): string {
-  const diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'now';
-  const m = Math.floor(diffSec / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
-}
-
-function normPath(p: string): string {
-  return (p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 }
 
 export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
@@ -116,12 +104,17 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
   const [projMenuId, setProjMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [filterQuery, setFilterQuery] = useState('');
 
   if (!open) return null;
 
+  const q = filterQuery.trim().toLowerCase();
+  const matchesConv = (c: AgentRecord) =>
+    !q || (c.name || '').toLowerCase().includes(q) || (c.task || '').toLowerCase().includes(q);
+
   const projectRootSet = new Set(projects.map((p) => normPath(p.rootPath)));
   const standaloneConvs = conversations
-    .filter((c) => !projectRootSet.has(normPath(c.workspaceRoot)))
+    .filter((c) => !projectRootSet.has(normPath(c.workspaceRoot)) && matchesConv(c))
     .sort((a, b) => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
       return b.updatedAt - a.updatedAt;
@@ -142,8 +135,8 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
     return (
       <div
         key={conv.id}
-        className={`group relative rounded-lg ${nested ? 'pl-5 pr-2 py-1.5' : 'px-2.5 py-2'} flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
-          isActive ? 'bg-ide-active text-ide-text' : 'text-ide-text/85 hover:bg-ide-hover'
+        className={`group relative rounded-lg ${nested ? 'pl-5 pr-2 py-1.5' : 'px-2.5 py-2'} flex items-center justify-between gap-1.5 cursor-pointer ${
+          isActive ? 'bg-ide-active text-ide-text font-medium' : 'text-ide-text/80 hover:bg-ide-hover hover:text-ide-text'
         }`}
         onClick={() => {
           if (isRenaming) return;
@@ -152,10 +145,10 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
         }}
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          {isWorking && <Loader2 className="w-3 h-3 text-ide-accent animate-spin shrink-0" />}
-          {needsApproval && <AlertCircle className="w-3 h-3 text-amber-400 shrink-0" />}
+          {isWorking && <Loader2 className="w-3 h-3 text-ide-text animate-spin shrink-0" />}
+          {needsApproval && <AlertCircle className="w-3 h-3 text-ide-text shrink-0" />}
           {conv.pinned && !isWorking && !needsApproval && (
-            <Pin className="w-3 h-3 text-ide-accent shrink-0" />
+            <Pin className="w-3 h-3 text-ide-text fill-current shrink-0" />
           )}
           {isRenaming ? (
             <input
@@ -168,7 +161,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
                 if (e.key === 'Enter') commitRename(conv.id);
                 if (e.key === 'Escape') setRenamingId(null);
               }}
-              className="flex-1 min-w-0 h-5 px-1.5 rounded bg-ide-bg border border-ide-accent text-[12px] text-ide-text outline-none selectable"
+              className="flex-1 min-w-0 h-5 px-1.5 rounded bg-ide-bg border border-ide-text/40 text-[12px] text-ide-text outline-none selectable"
             />
           ) : (
             <span className="text-[12.5px] truncate">{conv.name || 'New Conversation'}</span>
@@ -178,7 +171,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
         {!isRenaming && (
           <div className="flex items-center gap-0.5 shrink-0">
             <span className="text-[11px] text-ide-muted group-hover:hidden">
-              {needsApproval ? (language === 'vi' ? 'Chờ' : 'Needs') : relativeTime(conv.updatedAt)}
+              {needsApproval ? (language === 'vi' ? 'Chờ' : 'Wait') : relativeTime(conv.updatedAt)}
             </span>
             <button
               onClick={(e) => {
@@ -186,7 +179,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
                 onPinConversation(conv.id);
               }}
               className={`hidden group-hover:flex p-0.5 rounded hover:bg-ide-panel ${
-                conv.pinned ? 'text-ide-accent' : 'text-ide-muted hover:text-ide-text'
+                conv.pinned ? 'text-ide-text' : 'text-ide-muted hover:text-ide-text'
               }`}
               title={conv.pinned ? (language === 'vi' ? 'Bỏ ghim' : 'Unpin') : language === 'vi' ? 'Ghim' : 'Pin'}
             >
@@ -197,7 +190,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
                 e.stopPropagation();
                 onDeleteConversation(conv.id);
               }}
-              className="hidden group-hover:flex p-0.5 rounded hover:bg-ide-danger/20 text-ide-muted hover:text-rose-400"
+              className="hidden group-hover:flex p-0.5 rounded hover:bg-ide-panel text-ide-muted hover:text-ide-text"
               title={language === 'vi' ? 'Xóa cuộc hội thoại' : 'Delete conversation'}
             >
               <Trash2 className="w-3 h-3" />
@@ -218,7 +211,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
 
         {menuId === conv.id && (
           <div
-            className="absolute right-1 top-8 z-50 w-44 bg-ide-panel border border-ide-border rounded-lg shadow-2xl py-1 text-[12px]"
+            className="anim-pop absolute right-1 top-8 z-50 w-44 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[12px]"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -267,9 +260,9 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
                 setMenuId(null);
                 onDeleteConversation(conv.id);
               }}
-              className="w-full px-2.5 py-1.5 text-left hover:bg-ide-danger/15 text-rose-400 flex items-center gap-2"
+              className="w-full px-2.5 py-1.5 text-left hover:bg-ide-hover text-ide-text flex items-center gap-2"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3.5 h-3.5 text-ide-muted" />
               {language === 'vi' ? 'Xóa' : 'Delete'}
             </button>
           </div>
@@ -282,7 +275,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
     { value: undefined, label: language === 'vi' ? 'Theo cài đặt chung' : 'Inherit Global' },
     { value: 'request-review', label: 'Request Review' },
     { value: 'auto', label: 'Auto' },
-    { value: 'turbo', label: 'Turbo (Unrestricted)', icon: <ShieldAlert className="w-3 h-3 text-amber-400" /> },
+    { value: 'turbo', label: 'Turbo (Unrestricted)', icon: <ShieldAlert className="w-3 h-3 text-ide-text" /> },
   ];
 
   return (
@@ -298,16 +291,16 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
       <div className="p-2.5 space-y-1 shrink-0">
         <button
           onClick={() => onNewConversation(activeProjectPath || undefined)}
-          className="w-full h-9 px-3 rounded-xl bg-ide-panel border border-ide-border hover:bg-ide-hover shadow-sm flex items-center gap-2.5 text-[13px] font-medium text-ide-text transition-colors"
+          className="w-full h-9 px-3 rounded-xl btn-primary shadow-sm flex items-center gap-2 text-[12.5px] font-semibold active:scale-[0.99]"
         >
-          <Plus className="w-4 h-4 text-ide-text" />
+          <Plus className="w-4 h-4 stroke-[2.2]" />
           <span>{language === 'vi' ? 'Cuộc trò chuyện mới' : 'New Conversation'}</span>
         </button>
 
         <button
           onClick={() => onSelectPage('automations')}
-          className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[12.5px] transition-colors ${
-            activePage === 'automations' ? 'bg-ide-active text-ide-text font-medium' : 'text-ide-text/85 hover:bg-ide-hover'
+          className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[12.5px] ${
+            activePage === 'automations' ? 'bg-ide-active text-ide-text font-medium' : 'text-ide-text/80 hover:bg-ide-hover hover:text-ide-text'
           }`}
         >
           <Clock className="w-4 h-4 text-ide-muted" />
@@ -316,18 +309,35 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
 
         <button
           onClick={() => onSelectPage('plugins')}
-          className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[12.5px] transition-colors ${
-            activePage === 'plugins' ? 'bg-ide-active text-ide-text font-medium' : 'text-ide-text/85 hover:bg-ide-hover'
+          className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[12.5px] ${
+            activePage === 'plugins' ? 'bg-ide-active text-ide-text font-medium' : 'text-ide-text/80 hover:bg-ide-hover hover:text-ide-text'
           }`}
         >
           <LayoutGrid className="w-4 h-4 text-ide-muted" />
           <span>{language === 'vi' ? 'Plugins & Kỹ năng' : 'Plugins'}</span>
         </button>
+
+        {/* Instant Sidebar Filter */}
+        <div className="pt-1">
+          <div className="h-7 px-2.5 rounded-lg bg-ide-bg border border-ide-border focus-within:border-ide-muted flex items-center gap-1.5">
+            <Search className="w-3 h-3 text-ide-muted shrink-0" />
+            <input
+              value={filterQuery}
+              onChange={(e) => setFilterQuery(e.target.value)}
+              placeholder={language === 'vi' ? 'Lọc dự án / hội thoại...' : 'Filter projects & chats...'}
+              className="flex-1 min-w-0 bg-transparent text-[11.5px] text-ide-text outline-none placeholder:text-ide-muted/80"
+            />
+            {filterQuery && (
+              <button onClick={() => setFilterQuery('')} className="text-ide-muted hover:text-ide-text">
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Scrollable Projects Tree & Standalone Conversations */}
       <div className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-4">
-        {/* Projects Tree (multiple conversations nested under each project!) */}
         <div>
           <div className="px-2 mb-1 flex items-center justify-between text-[11.5px] font-medium text-ide-muted">
             <span>{language === 'vi' ? 'Dự án' : 'Projects'}</span>
@@ -343,20 +353,23 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
             {projects.map((p) => {
               const pNorm = normPath(p.rootPath);
               const isActiveProj = pNorm === normPath(activeProjectPath);
-              const isExpanded = p.expanded !== false;
+              const isExpanded = q ? true : p.expanded !== false;
               const projConvs = conversations
-                .filter((c) => normPath(c.workspaceRoot) === pNorm)
+                .filter((c) => normPath(c.workspaceRoot) === pNorm && matchesConv(c))
                 .sort((a, b) => {
                   if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
                   return b.updatedAt - a.updatedAt;
                 });
+
+              const projNameMatch = !q || (p.name || basename(p.rootPath)).toLowerCase().includes(q);
+              if (q && !projNameMatch && projConvs.length === 0) return null;
 
               return (
                 <div key={p.id} className="space-y-0.5">
                   <div
                     onClick={() => onSelectProject(p.rootPath)}
                     className={`group relative px-1.5 py-1.5 rounded-lg flex items-center justify-between gap-1 cursor-pointer text-[12.5px] ${
-                      isActiveProj ? 'bg-ide-panel text-ide-text font-medium' : 'text-ide-text/85 hover:bg-ide-hover'
+                      isActiveProj ? 'bg-ide-panel border border-ide-border text-ide-text font-medium' : 'text-ide-text/85 hover:bg-ide-hover'
                     }`}
                     title={p.rootPath}
                   >
@@ -372,14 +385,14 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
                         {isExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                       </button>
                       {isExpanded ? (
-                        <FolderOpen className={`w-3.5 h-3.5 shrink-0 ${isActiveProj ? 'text-ide-accent' : 'text-ide-muted'}`} />
+                        <FolderOpen className={`w-3.5 h-3.5 shrink-0 ${isActiveProj ? 'text-ide-text' : 'text-ide-muted'}`} />
                       ) : (
-                        <Folder className={`w-3.5 h-3.5 shrink-0 ${isActiveProj ? 'text-ide-accent' : 'text-ide-muted'}`} />
+                        <Folder className={`w-3.5 h-3.5 shrink-0 ${isActiveProj ? 'text-ide-text' : 'text-ide-muted'}`} />
                       )}
                       <span className="truncate ml-0.5">{p.name || basename(p.rootPath)}</span>
                       {p.executionPolicy === 'turbo' && (
                         <span
-                          className="shrink-0 text-amber-400"
+                          className="shrink-0 text-ide-text"
                           title="Turbo: Run all commands without restrictions"
                         >
                           <Zap className="w-3 h-3 fill-current" />
@@ -417,7 +430,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
 
                     {projMenuId === p.id && (
                       <div
-                        className="absolute right-1 top-8 z-50 w-56 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[12px]"
+                        className="anim-pop absolute right-1 top-8 z-50 w-56 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[12px]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-ide-muted font-semibold">
@@ -436,7 +449,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
                               {opt.icon}
                               {opt.label}
                             </span>
-                            {p.executionPolicy === opt.value && <Check className="w-3 h-3 text-ide-accent" />}
+                            {p.executionPolicy === opt.value && <Check className="w-3 h-3 text-ide-text" />}
                           </button>
                         ))}
                         <div className="h-px bg-ide-border my-1" />
@@ -466,22 +479,21 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
                             setProjMenuId(null);
                             onDeleteProject(p.id);
                           }}
-                          className="w-full px-3 py-1.5 text-left hover:bg-ide-danger/15 text-rose-400 flex items-center gap-2"
+                          className="w-full px-3 py-1.5 text-left hover:bg-ide-hover text-ide-text flex items-center gap-2"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5 text-ide-muted" />
                           {language === 'vi' ? 'Gỡ dự án khỏi danh sách' : 'Remove Project'}
                         </button>
                       </div>
                     )}
                   </div>
 
-                  {/* Nested Project Conversations */}
                   {isExpanded && (
-                    <div className="space-y-0.5 ml-2.5 border-l border-ide-border/60 pl-1">
+                    <div className="space-y-0.5 ml-2.5 border-l border-ide-border/70 pl-1">
                       {projConvs.length === 0 ? (
                         <button
                           onClick={() => onNewConversation(p.rootPath)}
-                          className="w-full pl-5 pr-2 py-1 text-left text-[11px] text-ide-muted hover:text-ide-accent rounded-md hover:bg-ide-hover/60"
+                          className="w-full pl-5 pr-2 py-1 text-left text-[11px] text-ide-muted hover:text-ide-text rounded-md hover:bg-ide-hover/60"
                         >
                           + {language === 'vi' ? 'Bắt đầu hội thoại mới' : 'Start a conversation'}
                         </button>
@@ -496,7 +508,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
             {projects.length === 0 && (
               <button
                 onClick={onAddProjectFolder}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-dashed border-ide-border hover:border-ide-accent text-[11.5px] text-ide-muted hover:text-ide-text text-left"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-dashed border-ide-border hover:border-ide-muted text-[11.5px] text-ide-muted hover:text-ide-text text-left"
               >
                 + {language === 'vi' ? 'Thêm thư mục dự án' : 'Open project folder'}
               </button>
@@ -504,7 +516,6 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
           </div>
         </div>
 
-        {/* Standalone Conversations (not assigned to any saved project) */}
         {standaloneConvs.length > 0 && (
           <div>
             <div className="px-2 mb-1 flex items-center justify-between text-[11.5px] font-medium text-ide-muted">
@@ -522,17 +533,21 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
         )}
       </div>
 
-      {/* Compact Footer Status Bar */}
-      <div className="p-2 border-t border-ide-border bg-ide-bg/60 flex items-center justify-between gap-1 shrink-0 text-[11px]">
+      {/* Monochrome Footer Status Bar */}
+      <div className="p-2 border-t border-ide-border bg-ide-bg/70 flex items-center justify-between gap-1 shrink-0 text-[11px]">
         <button
           onClick={onUnloadVram}
           className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-ide-hover text-ide-muted hover:text-ide-text min-w-0"
           title={gpu?.available ? `${gpu.name} • ${gpu.temperatureC}°C — Click to unload VRAM` : 'Local status'}
         >
-          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${ollamaOnline ? 'bg-emerald-500' : 'bg-ide-muted'}`} />
+          <span
+            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+              ollamaOnline ? 'bg-ide-text' : 'border border-ide-muted bg-transparent'
+            }`}
+          />
           {gpu?.available ? (
             <span className="truncate font-mono text-[10px] flex items-center gap-1">
-              <Cpu className="w-3 h-3 text-emerald-500 shrink-0" />
+              <Cpu className="w-3 h-3 text-ide-text shrink-0" />
               {(gpu.vramUsedMb / 1024).toFixed(1)}/{(gpu.vramTotalMb / 1024).toFixed(0)}G
             </span>
           ) : (
@@ -551,7 +566,7 @@ export const AppLeftSidebar: React.FC<AppLeftSidebarProps> = ({
           <button
             onClick={onToggleTheme}
             className="p-1 rounded hover:bg-ide-hover text-ide-muted hover:text-ide-text"
-            title={theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+            title={theme === 'light' ? 'Switch to Black & White Dark' : 'Switch to White & Black Light'}
           >
             {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
           </button>

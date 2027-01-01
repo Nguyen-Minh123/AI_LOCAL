@@ -54,7 +54,7 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [showSubagents, setShowSubagents] = useState(true);
   const [showArtifacts, setShowArtifacts] = useState(true);
-  const [showModified, setShowModified] = useState(false);
+  const [showModified, setShowModified] = useState(true);
 
   if (!open) return null;
 
@@ -67,7 +67,7 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
   };
 
   return (
-    <div className="overview-dock w-60 shrink-0 m-3 ml-0 rounded-xl bg-ide-panel border border-ide-border p-2.5 flex flex-col gap-1 self-start max-h-[calc(100%-24px)] overflow-y-auto">
+    <div className="overview-dock anim-pop w-60 shrink-0 m-3 ml-0 rounded-2xl bg-ide-panel border border-ide-border p-2.5 flex flex-col gap-1 self-start max-h-[calc(100%-24px)] overflow-y-auto shadow-sm">
       <div className="px-1.5 pb-1 flex items-center justify-between relative">
         <span className="text-[12px] font-medium text-ide-muted">Overview</span>
         {!isKnowledge && (
@@ -80,24 +80,23 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
           </button>
         )}
         {menuOpen && (
-          <div className="absolute right-0 top-6 z-40 w-44 bg-ide-panel border border-ide-border rounded-lg shadow-2xl py-1 text-[11.5px]">
+          <div className="anim-pop absolute right-0 top-6 z-40 w-44 bg-ide-panel border border-ide-border rounded-xl shadow-2xl py-1 text-[11.5px]">
             <button onClick={() => setShowSubagents((v) => !v)} className="w-full px-2.5 py-1.5 text-left hover:bg-ide-hover flex items-center justify-between">
               <span>Subagents</span>
-              {showSubagents && <Check className="w-3 h-3 text-ide-accent" />}
+              {showSubagents && <Check className="w-3 h-3 text-ide-text" />}
             </button>
             <button onClick={() => setShowArtifacts((v) => !v)} className="w-full px-2.5 py-1.5 text-left hover:bg-ide-hover flex items-center justify-between">
               <span>Artifacts</span>
-              {showArtifacts && <Check className="w-3 h-3 text-ide-accent" />}
+              {showArtifacts && <Check className="w-3 h-3 text-ide-text" />}
             </button>
             <button onClick={() => setShowModified((v) => !v)} className="w-full px-2.5 py-1.5 text-left hover:bg-ide-hover flex items-center justify-between">
               <span>Modified Files</span>
-              {showModified && <Check className="w-3 h-3 text-ide-accent" />}
+              {showModified && <Check className="w-3 h-3 text-ide-text" />}
             </button>
           </div>
         )}
       </div>
 
-      {/* Top Launcher Rows — exact match to ref_overview.png */}
       <div className="space-y-0.5">
         {!isKnowledge && (
           <button
@@ -109,9 +108,8 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
               Review
             </span>
             {(additions > 0 || deletions > 0) && (
-              <span className="text-[10.5px] font-mono">
-                <span className="text-emerald-400">+{additions}</span>{' '}
-                <span className="text-rose-400">-{deletions}</span>
+              <span className="text-[10.5px] font-mono text-ide-muted">
+                +{additions} / -{deletions}
               </span>
             )}
           </button>
@@ -151,7 +149,6 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
         </button>
       </div>
 
-      {/* Subagents */}
       {showSubagents && subagents.length > 0 && (
         <div className="pt-2 mt-1 border-t border-ide-border">
           <div className="px-2 pb-1 text-[11px] font-medium text-ide-muted flex items-center gap-1.5">
@@ -159,10 +156,10 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
             <span className="text-[10px] opacity-75">{subagents.length}</span>
           </div>
           <div className="space-y-0.5">
-            {subagents.slice(0, 4).map((s) => (
+            {subagents.slice(0, 5).map((s) => (
               <div key={s.id} className="px-2 py-1 rounded-md hover:bg-ide-hover flex items-center gap-2 text-[12px]">
                 {s.status === 'running' ? (
-                  <Loader2 className="w-3 h-3 animate-spin text-ide-accent shrink-0" />
+                  <Loader2 className="w-3 h-3 animate-spin text-ide-text shrink-0" />
                 ) : (
                   <Bot className="w-3.5 h-3.5 text-ide-muted shrink-0" />
                 )}
@@ -173,7 +170,6 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
         </div>
       )}
 
-      {/* Artifacts */}
       {showArtifacts && artifacts.length > 0 && (
         <div className="pt-2 mt-1 border-t border-ide-border">
           <div className="px-2 pb-1 text-[11px] font-medium text-ide-muted flex items-center gap-1.5">
@@ -195,7 +191,6 @@ export const OverviewCard: React.FC<OverviewCardProps> = ({
         </div>
       )}
 
-      {/* Modified Files */}
       {showModified && modifiedFiles.length > 0 && (
         <div className="pt-2 mt-1 border-t border-ide-border">
           <div className="px-2 pb-1 text-[11px] font-medium text-ide-muted">

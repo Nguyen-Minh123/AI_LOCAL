@@ -2,10 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron';
 import {
   AntigravityAPI,
   AgentRecord,
-  AgentLogEntry,
   ArtifactRecord,
   AutomationRecord,
-  FileLockInfo,
   OpenBrowserEvent,
   ScreenshotRequestEvent,
 } from '../shared/types';
@@ -36,7 +34,6 @@ const api: AntigravityAPI = {
   fs: {
     pickFolder: () => ipcRenderer.invoke('fs:pickFolder'),
     pickFiles: () => ipcRenderer.invoke('fs:pickFiles'),
-    getRecentWorkspaces: () => ipcRenderer.invoke('fs:getRecentWorkspaces'),
     openWorkspace: (dirPath) => ipcRenderer.invoke('fs:openWorkspace', dirPath),
     getTree: (dirPath) => ipcRenderer.invoke('fs:getTree', dirPath),
     readFile: (filePath) => ipcRenderer.invoke('fs:readFile', filePath),
@@ -44,14 +41,12 @@ const api: AntigravityAPI = {
     createFile: (filePath, content) => ipcRenderer.invoke('fs:createFile', filePath, content),
     createDir: (dirPath) => ipcRenderer.invoke('fs:createDir', dirPath),
     rename: (oldPath, newPath) => ipcRenderer.invoke('fs:rename', oldPath, newPath),
-    move: (sourcePath, targetDir) => ipcRenderer.invoke('fs:move', sourcePath, targetDir),
-    copy: (sourcePath, targetDir) => ipcRenderer.invoke('fs:copy', sourcePath, targetDir),
     delete: (targetPath) => ipcRenderer.invoke('fs:delete', targetPath),
     search: (query, opts) => ipcRenderer.invoke('fs:search', query, opts),
-    replaceAll: (query, replacement, opts) => ipcRenderer.invoke('fs:replaceAll', query, replacement, opts),
     analyzeImageOcr: (filePath, prompt) => ipcRenderer.invoke('fs:analyzeImageOcr', filePath, prompt),
     revealInExplorer: (targetPath) => ipcRenderer.invoke('fs:revealInExplorer', targetPath),
     detectScripts: () => ipcRenderer.invoke('fs:detectScripts'),
+    exportMarkdown: (defaultName, content) => ipcRenderer.invoke('fs:exportMarkdown', defaultName, content),
     onFsChanged: (cb) => subscribe<{ root: string; filename: string }>('fs:changed', cb),
   },
   projects: {
@@ -70,13 +65,10 @@ const api: AntigravityAPI = {
   },
   git: {
     status: () => ipcRenderer.invoke('git:status'),
-    diff: (filePath) => ipcRenderer.invoke('git:diff', filePath),
     detailedDiff: (mode) => ipcRenderer.invoke('git:detailedDiff', mode),
-    stageAll: () => ipcRenderer.invoke('git:stageAll'),
     stageFile: (relPath) => ipcRenderer.invoke('git:stageFile', relPath),
     unstageFile: (relPath) => ipcRenderer.invoke('git:unstageFile', relPath),
     discardFile: (relPath, status) => ipcRenderer.invoke('git:discardFile', relPath, status),
-    commit: (message) => ipcRenderer.invoke('git:commit', message),
     commitWithOptions: (message, opts) => ipcRenderer.invoke('git:commitWithOptions', message, opts),
     push: () => ipcRenderer.invoke('git:push'),
   },
@@ -99,6 +91,10 @@ const api: AntigravityAPI = {
     list: () => ipcRenderer.invoke('agent:list'),
     create: (input) => ipcRenderer.invoke('agent:create', input),
     sendMessage: (agentId, content, opts) => ipcRenderer.invoke('agent:sendMessage', agentId, content, opts),
+    editAndResend: (agentId, messageId, newContent, opts) =>
+      ipcRenderer.invoke('agent:editAndResend', agentId, messageId, newContent, opts),
+    compact: (agentId) => ipcRenderer.invoke('agent:compact', agentId),
+    clearMessages: (agentId) => ipcRenderer.invoke('agent:clearMessages', agentId),
     fork: (agentId, upToMessageIndex) => ipcRenderer.invoke('agent:fork', agentId, upToMessageIndex),
     rename: (agentId, title) => ipcRenderer.invoke('agent:rename', agentId, title),
     togglePin: (agentId) => ipcRenderer.invoke('agent:togglePin', agentId),
@@ -107,22 +103,15 @@ const api: AntigravityAPI = {
     stop: (agentId) => ipcRenderer.invoke('agent:stop', agentId),
     delete: (agentId) => ipcRenderer.invoke('agent:delete', agentId),
     resolveApproval: (approvalId, approved) => ipcRenderer.invoke('agent:resolveApproval', approvalId, approved),
-    applyDiffDecision: (diffId, decision) => ipcRenderer.invoke('agent:applyDiffDecision', diffId, decision),
-    getLocks: () => ipcRenderer.invoke('agent:getLocks'),
-    getLogs: (agentId) => ipcRenderer.invoke('agent:getLogs', agentId),
     onUpdated: (cb) => subscribe<AgentRecord>('agent:updated', cb),
     onDeleted: (cb) => subscribe<string>('agent:deleted', cb),
-    onLog: (cb) => subscribe<AgentLogEntry>('agent:log', cb),
-    onLocksChanged: (cb) => subscribe<FileLockInfo[]>('agent:locksChanged', cb),
   },
   artifacts: {
     list: (workspaceRoot) => ipcRenderer.invoke('artifact:list', workspaceRoot),
-    updateStatus: (id, status) => ipcRenderer.invoke('artifact:updateStatus', id, status),
     delete: (id) => ipcRenderer.invoke('artifact:delete', id),
     onCreated: (cb) => subscribe<ArtifactRecord>('artifact:created', cb),
   },
   browser: {
-    getPreviewUrl: () => ipcRenderer.invoke('browser:getPreviewUrl'),
     captureScreenshot: (webContentsId, label, agentId) =>
       ipcRenderer.invoke('browser:captureScreenshot', webContentsId, label, agentId),
     submitScreenshotResult: (requestId, artifact, error) =>

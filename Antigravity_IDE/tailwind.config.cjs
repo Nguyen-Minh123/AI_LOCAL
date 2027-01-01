@@ -16,10 +16,9 @@ module.exports = {
           muted: 'var(--ide-muted)',
           accent: 'var(--ide-accent)',
           accentHover: 'var(--ide-accent-hover)',
-          success: '#3FB950',
-          warning: '#D29922',
-          danger: '#F85149',
-          info: '#8AB4F8',
+          accentText: 'var(--ide-accent-text)',
+          codeBg: 'var(--ide-code-bg)',
+          danger: '#EF4444',
         },
       },
       fontFamily: {

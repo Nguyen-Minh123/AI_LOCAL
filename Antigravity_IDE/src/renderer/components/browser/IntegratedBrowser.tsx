@@ -28,7 +28,6 @@ interface IntegratedBrowserProps {
   language: LangCode;
   onArtifactCreated: (art: ArtifactRecord) => void;
   onSendInspectionToAgent: (summary: string) => void;
-  externalUrl?: string | null;
 }
 
 export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
@@ -36,7 +35,6 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
   language,
   onArtifactCreated,
   onSendInspectionToAgent,
-  externalUrl,
 }) => {
   const webviewRef = useRef<WebviewElementLike | null>(null);
   const [urlInput, setUrlInput] = useState(homeUrl);
@@ -45,16 +43,16 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (externalUrl && webviewRef.current) {
-      setUrlInput(externalUrl);
-      setCurrentUrl(externalUrl);
+    if (homeUrl && homeUrl !== currentUrl) {
+      setUrlInput(homeUrl);
+      setCurrentUrl(homeUrl);
       try {
-        webviewRef.current.loadURL(externalUrl);
+        webviewRef.current?.loadURL(homeUrl);
       } catch {
-        webviewRef.current.src = externalUrl;
+        if (webviewRef.current) webviewRef.current.src = homeUrl;
       }
     }
-  }, [externalUrl]);
+  }, [homeUrl]);
 
   useEffect(() => {
     const wv = webviewRef.current;
@@ -64,7 +62,7 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
       setLoading(false);
       try {
         const u = wv.getURL();
-        if (u) {
+        if (u && !u.startsWith('data:')) {
           setCurrentUrl(u);
           setUrlInput(u);
         }
@@ -74,7 +72,7 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
     };
     const onNav = (e: Event) => {
       const evt = e as Event & { url?: string };
-      if (evt.url) {
+      if (evt.url && !evt.url.startsWith('data:')) {
         setCurrentUrl(evt.url);
         setUrlInput(evt.url);
       }
@@ -89,7 +87,6 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
     };
   }, []);
 
-  // Listen for AI agent screenshot requests
   useEffect(() => {
     return window.antigravity.browser.onRequestScreenshot(async (req) => {
       const wv = webviewRef.current;
@@ -117,7 +114,10 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
     const trimmed = raw.trim();
     if (!trimmed) return;
     const normalized =
-      trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('file://')
+      trimmed.startsWith('http://') ||
+      trimmed.startsWith('https://') ||
+      trimmed.startsWith('file://') ||
+      trimmed.startsWith('data:')
         ? trimmed
         : `http://${trimmed}`;
     setUrlInput(normalized);
@@ -134,7 +134,7 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
     if (!wv) return;
     try {
       setStatusMsg(language === 'vi' ? 'Đang chụp ảnh...' : 'Capturing...');
-      const art = await window.antigravity.browser.captureScreenshot(wv.getWebContentsId(), `Preview: ${currentUrl}`);
+      const art = await window.antigravity.browser.captureScreenshot(wv.getWebContentsId(), `Preview: ${currentUrl.slice(0, 40)}`);
       if (art) {
         onArtifactCreated(art);
         setStatusMsg(language === 'vi' ? 'Đã lưu Artifact ảnh chụp!' : 'Saved screenshot artifact!');
@@ -163,7 +163,6 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
 
   return (
     <div className="h-full w-full flex flex-col bg-ide-editor overflow-hidden">
-      {/* Toolbar */}
       <div className="h-9 px-2 bg-ide-sidebar border-b border-ide-border flex items-center gap-1.5 shrink-0">
         <button
           onClick={() => webviewRef.current?.goBack()}
@@ -184,10 +183,10 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
           className="p-1 rounded hover:bg-ide-hover text-ide-muted hover:text-ide-text"
           title="Refresh"
         >
-          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin text-ide-accent" /> : <RotateCw className="w-3.5 h-3.5" />}
+          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin text-ide-text" /> : <RotateCw className="w-3.5 h-3.5" />}
         </button>
         <button
-          onClick={() => navigate(homeUrl)}
+          onClick={() => navigate('http://127.0.0.1:3099')}
           className="p-1 rounded hover:bg-ide-hover text-ide-muted hover:text-ide-text"
           title="Workspace Preview Home"
         >
@@ -195,49 +194,50 @@ export const IntegratedBrowser: React.FC<IntegratedBrowserProps> = ({
         </button>
 
         <input
-          value={urlInput}
+          value={urlInput.startsWith('data:') ? 'inline-preview://html' : urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') navigate(urlInput);
           }}
-          className="flex-1 h-6 px-2.5 rounded bg-ide-bg border border-ide-border text-[12px] text-ide-text outline-none focus:border-ide-accent selectable"
+          className="flex-1 h-6 px-2.5 rounded-md bg-ide-bg border border-ide-border text-[12px] text-ide-text outline-none focus:border-ide-muted selectable"
           placeholder="http://127.0.0.1:3099"
         />
 
         <button
           onClick={captureNow}
-          className="px-2 py-1 rounded bg-ide-panel border border-ide-border hover:border-ide-accent flex items-center gap-1 text-[11px] text-ide-text shrink-0"
+          className="px-2 py-1 rounded-md bg-ide-panel border border-ide-border hover:bg-ide-hover flex items-center gap-1 text-[11px] text-ide-text shrink-0"
           title={language === 'vi' ? 'Chụp ảnh màn hình lưu vào Artifacts' : 'Capture Screenshot Artifact'}
         >
-          <Camera className="w-3.5 h-3.5 text-ide-accent" />
+          <Camera className="w-3.5 h-3.5" />
           <span className="hidden xl:inline">{language === 'vi' ? 'Chụp' : 'Shot'}</span>
         </button>
         <button
           onClick={inspectWithAi}
-          className="px-2 py-1 rounded bg-ide-accent text-black font-medium flex items-center gap-1 text-[11px] hover:opacity-90 shrink-0"
+          className="px-2.5 py-1 rounded-md btn-primary font-semibold flex items-center gap-1 text-[11px] shrink-0"
           title={language === 'vi' ? 'Gửi DOM & trạng thái trang cho AI Agent kiểm tra' : 'AI Inspect UI'}
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span className="hidden xl:inline">{language === 'vi' ? 'AI soi UI' : 'AI Inspect'}</span>
         </button>
-        <a
-          href={currentUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="p-1 rounded hover:bg-ide-hover text-ide-muted hover:text-ide-text"
-          title="Open URL"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
+        {!currentUrl.startsWith('data:') && (
+          <a
+            href={currentUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="p-1 rounded hover:bg-ide-hover text-ide-muted hover:text-ide-text"
+            title="Open URL"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        )}
       </div>
 
       {statusMsg && (
-        <div className="px-3 py-1 bg-ide-panel border-b border-ide-border text-[11px] text-ide-accent">
+        <div className="px-3 py-1 bg-ide-panel border-b border-ide-border text-[11px] text-ide-text font-medium">
           {statusMsg}
         </div>
       )}
 
-      {/* Embedded Electron Webview */}
       <webview
         ref={webviewRef as unknown as React.RefObject<HTMLWebViewElement>}
         src={homeUrl}

@@ -1,7 +1,7 @@
 {
   "name": "minhphe-antigravity-ide",
   "version": "1.0.0",
-  "description": "MinhPhe studio - Google Antigravity IDE Clone (Local Offline AI + Multi-Provider Agentic IDE)",
+  "description": "MinhPhe studio - Monochrome Agentic Desktop App (100% Portable Local AI + Multi-Provider)",
   "main": "dist-electron/main/main.js",
   "private": true,
   "scripts": {

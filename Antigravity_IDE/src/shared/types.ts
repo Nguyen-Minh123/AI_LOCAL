@@ -1,4 +1,4 @@
-export type ThemeId = 'antigravity-dark' | 'oled-black' | 'light';
+export type ThemeId = 'antigravity-dark' | 'light';
 export type LangCode = 'vi' | 'en';
 export type ProviderId = 'ollama' | 'gemini' | 'anthropic' | 'openai' | 'openai-compatible';
 export type AgentMode = 'agent' | 'plan' | 'chat';
@@ -298,17 +298,6 @@ export interface GpuStats {
   powerW: number;
 }
 
-export interface ProblemItem {
-  id: string;
-  filePath: string;
-  relativePath: string;
-  line: number;
-  column: number;
-  severity: 'error' | 'warning' | 'info';
-  message: string;
-  source: string;
-}
-
 export interface SkillItem {
   id: string;
   name: string;
@@ -323,10 +312,7 @@ export interface AppSettings {
   language: LangCode;
   fontSize: number;
   fontFamily: string;
-  tabSize: number;
-  wordWrap: 'on' | 'off';
   minimap: boolean;
-  autoSave: boolean;
   terminalShell: 'powershell' | 'cmd';
   defaultProvider: ProviderId;
   defaultModel: string;
@@ -343,9 +329,6 @@ export interface AppSettings {
   commandAllowlist: string[];
   commandDenylist: string[];
   customRules: string;
-  leftSidebarWidth: number;
-  rightPanelWidth: number;
-  bottomPanelHeight: number;
   lastWorkspace: string;
   skills: SkillItem[];
 }
@@ -381,7 +364,6 @@ export interface ScreenshotRequestEvent {
 }
 
 export interface AntigravityAPI {
-  // Window controls
   window: {
     minimize: () => Promise<void>;
     maximize: () => Promise<void>;
@@ -389,7 +371,6 @@ export interface AntigravityAPI {
     isMaximized: () => Promise<boolean>;
     onMaximizedChange: (cb: (maximized: boolean) => void) => () => void;
   };
-  // Settings & Credentials
   settings: {
     getAll: () => Promise<AppSettings>;
     update: (partial: Partial<AppSettings>) => Promise<AppSettings>;
@@ -397,11 +378,9 @@ export interface AntigravityAPI {
     saveCredential: (provider: ProviderId, apiKey: string, baseUrl?: string) => Promise<ProviderCredentialStatus>;
     deleteCredential: (provider: ProviderId) => Promise<void>;
   };
-  // Filesystem & Workspace
   fs: {
     pickFolder: () => Promise<string | null>;
     pickFiles: () => Promise<ChatAttachment[]>;
-    getRecentWorkspaces: () => Promise<string[]>;
     openWorkspace: (dirPath: string) => Promise<{ ok: boolean; root: string; tree: FileNode[]; error?: string }>;
     getTree: (dirPath?: string) => Promise<FileNode[]>;
     readFile: (filePath: string) => Promise<ReadFileResult>;
@@ -409,24 +388,20 @@ export interface AntigravityAPI {
     createFile: (filePath: string, content?: string) => Promise<{ ok: boolean; error?: string }>;
     createDir: (dirPath: string) => Promise<{ ok: boolean; error?: string }>;
     rename: (oldPath: string, newPath: string) => Promise<{ ok: boolean; error?: string }>;
-    move: (sourcePath: string, targetDir: string) => Promise<{ ok: boolean; newPath?: string; error?: string }>;
-    copy: (sourcePath: string, targetDir: string) => Promise<{ ok: boolean; newPath?: string; error?: string }>;
     delete: (targetPath: string) => Promise<{ ok: boolean; error?: string }>;
     search: (query: string, opts?: { isRegex?: boolean; caseSensitive?: boolean }) => Promise<SearchMatch[]>;
-    replaceAll: (query: string, replacement: string, opts?: { isRegex?: boolean; caseSensitive?: boolean }) => Promise<{ ok: boolean; filesChanged: number; replacements: number }>;
     analyzeImageOcr: (filePath: string, prompt?: string) => Promise<{ ok: boolean; text?: string; error?: string }>;
     revealInExplorer: (targetPath: string) => Promise<void>;
     detectScripts: () => Promise<Array<{ name: string; command: string; source: string }>>;
+    exportMarkdown: (defaultName: string, content: string) => Promise<{ ok: boolean; path?: string }>;
     onFsChanged: (cb: (event: { root: string; filename: string }) => void) => () => void;
   };
-  // Projects
   projects: {
     list: () => Promise<ProjectRecord[]>;
     create: (rootPath: string, name?: string) => Promise<ProjectRecord>;
     update: (project: ProjectRecord) => Promise<ProjectRecord>;
     delete: (id: string) => Promise<void>;
   };
-  // Automations
   automations: {
     list: () => Promise<AutomationRecord[]>;
     upsert: (record: Partial<AutomationRecord> & { name: string; prompt: string }) => Promise<AutomationRecord>;
@@ -435,20 +410,15 @@ export interface AntigravityAPI {
     runNow: (id: string) => Promise<{ ok: boolean; conversationId?: string; error?: string }>;
     onUpdated: (cb: (record: AutomationRecord) => void) => () => void;
   };
-  // Git Source Control
   git: {
     status: () => Promise<GitStatusResult>;
-    diff: (filePath?: string) => Promise<string>;
     detailedDiff: (mode?: 'uncommitted' | 'branch') => Promise<{ isRepo: boolean; branch: string; files: GitDiffFile[]; totalAdditions: number; totalDeletions: number }>;
-    stageAll: () => Promise<{ ok: boolean; error?: string }>;
     stageFile: (relPath: string) => Promise<{ ok: boolean; error?: string }>;
     unstageFile: (relPath: string) => Promise<{ ok: boolean; error?: string }>;
     discardFile: (relPath: string, status?: string) => Promise<{ ok: boolean; error?: string }>;
-    commit: (message: string) => Promise<{ ok: boolean; output?: string; error?: string }>;
     commitWithOptions: (message: string, opts?: { amend?: boolean; includeUnstaged?: boolean }) => Promise<{ ok: boolean; output?: string; error?: string }>;
     push: () => Promise<{ ok: boolean; output?: string; error?: string }>;
   };
-  // Terminal & Ports
   terminal: {
     create: (opts?: { shell?: 'powershell' | 'cmd'; cwd?: string }) => Promise<{ sessionId: string; shell: string; cwd: string }>;
     write: (sessionId: string, data: string) => Promise<void>;
@@ -457,7 +427,6 @@ export interface AntigravityAPI {
     onData: (cb: (payload: { sessionId: string; data: string }) => void) => () => void;
     onExit: (cb: (payload: { sessionId: string; code: number | null }) => void) => () => void;
   };
-  // AI Providers, GPU & Image Forge
   ai: {
     listModels: () => Promise<ModelInfo[]>;
     getStatus: () => Promise<{ ollamaOnline: boolean; modelCount: number; gpu: GpuStats; previewUrl: string }>;
@@ -465,11 +434,13 @@ export interface AntigravityAPI {
     generateImage: (req: ImageGenRequest) => Promise<ImageGenResult>;
     exportContinueConfig: () => Promise<{ ok: boolean; path?: string; error?: string }>;
   };
-  // Multi-Agent Manager
   agents: {
     list: () => Promise<AgentRecord[]>;
     create: (input: { name?: string; task?: string; provider?: ProviderId; model?: string; mode?: AgentMode; executionPolicy?: ExecutionPolicy; workspaceRoot?: string }) => Promise<AgentRecord>;
-    sendMessage: (agentId: string, content: string, opts?: { attachments?: ChatAttachment[]; provider?: ProviderId; model?: string; mode?: AgentMode; executionPolicy?: ExecutionPolicy }) => Promise<{ ok: boolean; error?: string }>;
+    sendMessage: (agentId: string, content: string, opts?: { attachments?: ChatAttachment[]; provider?: ProviderId; model?: string; mode?: AgentMode; executionPolicy?: ExecutionPolicy; goalMode?: boolean }) => Promise<{ ok: boolean; error?: string }>;
+    editAndResend: (agentId: string, messageId: string, newContent: string, opts?: { provider?: ProviderId; model?: string; executionPolicy?: ExecutionPolicy }) => Promise<{ ok: boolean; error?: string }>;
+    compact: (agentId: string) => Promise<{ ok: boolean; summary?: string; error?: string }>;
+    clearMessages: (agentId: string) => Promise<AgentRecord | null>;
     fork: (agentId: string, upToMessageIndex?: number) => Promise<AgentRecord | null>;
     rename: (agentId: string, title: string) => Promise<AgentRecord | null>;
     togglePin: (agentId: string) => Promise<AgentRecord | null>;
@@ -478,24 +449,15 @@ export interface AntigravityAPI {
     stop: (agentId: string) => Promise<void>;
     delete: (agentId: string) => Promise<void>;
     resolveApproval: (approvalId: string, approved: boolean) => Promise<void>;
-    applyDiffDecision: (diffId: string, decision: 'approve' | 'revert') => Promise<{ ok: boolean; error?: string }>;
-    getLocks: () => Promise<FileLockInfo[]>;
-    getLogs: (agentId?: string) => Promise<AgentLogEntry[]>;
     onUpdated: (cb: (agent: AgentRecord) => void) => () => void;
     onDeleted: (cb: (agentId: string) => void) => () => void;
-    onLog: (cb: (entry: AgentLogEntry) => void) => () => void;
-    onLocksChanged: (cb: (locks: FileLockInfo[]) => void) => () => void;
   };
-  // Artifacts
   artifacts: {
     list: (workspaceRoot?: string) => Promise<ArtifactRecord[]>;
-    updateStatus: (id: string, status: ArtifactRecord['status']) => Promise<ArtifactRecord | null>;
     delete: (id: string) => Promise<void>;
     onCreated: (cb: (artifact: ArtifactRecord) => void) => () => void;
   };
-  // Browser integration
   browser: {
-    getPreviewUrl: () => Promise<string>;
     captureScreenshot: (webContentsId: number, label?: string, agentId?: string) => Promise<ArtifactRecord | null>;
     submitScreenshotResult: (requestId: string, artifact: ArtifactRecord | null, error?: string) => Promise<void>;
     inspectPageDom: (webContentsId: number) => Promise<{ ok: boolean; title?: string; url?: string; textPreview?: string; errors?: string[]; error?: string }>;

@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  ChevronDown,
   Plus,
   Minus,
   RotateCcw,
@@ -10,20 +9,12 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { DiffLineComment, GitDiffFile, LangCode } from '@shared/types';
-import { basename } from '../../stores/ideStore';
+import { basename } from '../../utils/paths';
 
 interface ReviewPaneProps {
   language: LangCode;
   onAddLineComment: (comment: DiffLineComment) => void;
 }
-
-const STATUS_BADGE_COLOR: Record<string, string> = {
-  M: 'text-amber-400',
-  A: 'text-emerald-400',
-  U: 'text-emerald-400',
-  D: 'text-rose-400',
-  R: 'text-sky-400',
-};
 
 export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComment }) => {
   const [mode, setMode] = useState<'uncommitted' | 'branch'>('uncommitted');
@@ -87,7 +78,7 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
         const m = line.match(/\+(\d+)/);
         if (m) lineNo = Number(m[1]) - 1;
         return (
-          <div key={i} className="px-3 py-0.5 bg-ide-panel/60 text-ide-muted text-[11px] font-mono">
+          <div key={i} className="px-3 py-0.5 bg-ide-codeBg text-[#8B949E] text-[11px] font-mono">
             {line}
           </div>
         );
@@ -102,15 +93,16 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
       const isCommenting =
         commentTarget?.filePath === file.path && commentTarget?.lineNumber === currentLine;
 
+      // Code diff text maintains clear code diff coloring inside dark code container
       return (
         <div key={i}>
           <div
             className={`group flex items-start font-mono text-[12px] leading-5 px-2 ${
               isAdd
-                ? 'bg-emerald-500/15 text-emerald-200'
+                ? 'bg-[#12261E] text-[#A5D6A7]'
                 : isDel
-                ? 'bg-rose-500/15 text-rose-200'
-                : 'text-ide-text/85 hover:bg-ide-hover/40'
+                ? 'bg-[#2D1519] text-[#FCA5A5]'
+                : 'bg-ide-codeBg text-[#D4D4D8] hover:bg-[#191920]'
             }`}
           >
             <button
@@ -118,19 +110,19 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                 setCommentTarget({ filePath: file.path, lineNumber: currentLine, lineContent: line.slice(1) });
                 setCommentDraft('');
               }}
-              className="opacity-0 group-hover:opacity-100 w-4 h-5 flex items-center justify-center text-ide-accent hover:bg-ide-accent/20 rounded mr-1 shrink-0"
+              className="opacity-0 group-hover:opacity-100 w-4 h-5 flex items-center justify-center text-white hover:bg-white/20 rounded mr-1 shrink-0"
               title="Add line comment"
             >
               +
             </button>
-            <span className="w-8 text-right pr-2 text-ide-muted/70 select-none shrink-0 text-[11px]">
+            <span className="w-8 text-right pr-2 text-[#71717A] select-none shrink-0 text-[11px]">
               {isDel ? '' : currentLine}
             </span>
             <span className="whitespace-pre-wrap break-all flex-1">{line}</span>
           </div>
           {isCommenting && (
-            <div className="p-2 bg-ide-panel border-y border-ide-accent/50 flex flex-col gap-1.5">
-              <div className="text-[11px] text-ide-accent flex items-center gap-1">
+            <div className="p-2.5 bg-ide-panel border-y border-ide-border flex flex-col gap-1.5">
+              <div className="text-[11px] text-ide-text font-medium flex items-center gap-1">
                 <MessageSquare className="w-3 h-3" /> Comment on {basename(file.path)}:{currentLine}
               </div>
               <textarea
@@ -139,12 +131,12 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                 value={commentDraft}
                 onChange={(e) => setCommentDraft(e.target.value)}
                 placeholder={language === 'vi' ? 'Ghi chú để gửi cho Agent...' : 'Feedback to attach to next prompt...'}
-                className="w-full p-2 rounded bg-ide-bg border border-ide-border text-[12px] outline-none resize-none selectable"
+                className="w-full p-2 rounded-lg bg-ide-bg border border-ide-border text-[12px] outline-none resize-none selectable"
               />
               <div className="flex justify-end gap-1.5">
                 <button
                   onClick={() => setCommentTarget(null)}
-                  className="px-2.5 py-1 rounded bg-ide-bg border border-ide-border text-[11px]"
+                  className="px-2.5 py-1 rounded-lg bg-ide-bg border border-ide-border text-[11px]"
                 >
                   Cancel
                 </button>
@@ -161,7 +153,7 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                     setCommentTarget(null);
                     setCommentDraft('');
                   }}
-                  className="px-2.5 py-1 rounded bg-ide-accent text-black font-medium text-[11px]"
+                  className="px-2.5 py-1 rounded-lg btn-primary font-semibold text-[11px]"
                 >
                   Add Comment
                 </button>
@@ -175,7 +167,6 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
 
   return (
     <div className="h-full w-full flex flex-col bg-ide-editor overflow-hidden">
-      {/* Top Review Toolbar — exact match to ref_review.png */}
       <div className="h-11 px-3 border-b border-ide-border bg-ide-sidebar flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="text-[13px] font-semibold text-ide-text">Review</span>
@@ -187,11 +178,10 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
             <option value="uncommitted">Uncommitted</option>
             <option value="branch">Branch</option>
           </select>
-          <span className="text-[11.5px] font-mono">
-            <span className="text-emerald-400">+{totalAdd}</span>{' '}
-            <span className="text-rose-400">-{totalDel}</span>
+          <span className="text-[11.5px] font-mono text-ide-muted">
+            +{totalAdd} / -{totalDel}
           </span>
-          {notice && <span className="text-[11px] text-ide-accent truncate">{notice}</span>}
+          {notice && <span className="text-[11px] text-ide-text font-medium truncate">{notice}</span>}
         </div>
 
         <div className="flex items-center gap-1.5 relative">
@@ -203,10 +193,10 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
           {isRepo && (
-            <div className="flex rounded-full overflow-hidden bg-blue-500 text-white">
+            <div className="flex rounded-full overflow-hidden btn-primary">
               <button
                 onClick={() => setCommitOpen((v) => !v)}
-                className="px-3.5 h-7 text-[12px] font-medium hover:bg-blue-600"
+                className="px-3.5 h-7 text-[12px] font-semibold"
               >
                 Commit
               </button>
@@ -216,7 +206,7 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                   setNotice(res.ok ? 'Pushed!' : res.error || 'Push failed');
                   setTimeout(() => setNotice(''), 3000);
                 }}
-                className="px-2 h-7 border-l border-blue-400/50 hover:bg-blue-600 flex items-center"
+                className="px-2 h-7 border-l border-current/20 flex items-center"
                 title="Push to origin"
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -225,9 +215,9 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
           )}
 
           {commitOpen && (
-            <div className="absolute right-0 top-10 z-50 w-72 bg-ide-panel border border-ide-border rounded-xl shadow-2xl p-3 space-y-2.5">
+            <div className="anim-pop absolute right-0 top-10 z-50 w-72 bg-ide-panel border border-ide-border rounded-xl shadow-2xl p-3 space-y-2.5">
               <div className="text-[12px] font-semibold">
-                Commit {files.length} change(s) to <span className="text-ide-accent">{branch || 'HEAD'}</span>
+                Commit {files.length} change(s) to <span className="underline">{branch || 'HEAD'}</span>
               </div>
               <label className="flex items-center gap-2 text-[11.5px] text-ide-muted cursor-pointer">
                 <input
@@ -259,7 +249,7 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                 </button>
                 <button
                   onClick={() => submitCommit(false)}
-                  className="px-3 py-1 rounded-lg bg-blue-500 text-white text-[11.5px] font-medium"
+                  className="px-3 py-1 rounded-lg btn-primary text-[11.5px] font-semibold"
                 >
                   Commit
                 </button>
@@ -277,18 +267,17 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
         </div>
       ) : files.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-ide-muted text-[13px] gap-2">
-          <Check className="w-6 h-6 text-emerald-400" />
+          <Check className="w-6 h-6 text-ide-text" />
           <span>{language === 'vi' ? 'Không có thay đổi nào chưa commit.' : 'Working tree is clean.'}</span>
         </div>
       ) : (
         <div className="flex-1 flex min-h-0 overflow-hidden">
-          {/* Diff Stream */}
           <div className="flex-1 overflow-y-auto divide-y divide-ide-border selectable">
             {files.map((file, idx) => (
               <div key={`${file.path}-${file.staged}-${idx}`} id={`diff-${idx}`}>
-                <div className="px-3 py-2 bg-ide-sidebar/90 flex items-center justify-between gap-2 sticky top-0 z-10 border-b border-ide-border">
+                <div className="px-3 py-2 bg-ide-sidebar flex items-center justify-between gap-2 sticky top-0 z-10 border-b border-ide-border">
                   <div className="flex items-center gap-2 min-w-0 text-[12px]">
-                    <span className={`font-mono font-bold ${STATUS_BADGE_COLOR[file.status] || 'text-ide-muted'}`}>
+                    <span className="px-1.5 py-0.5 rounded bg-ide-panel border border-ide-border font-mono text-[10px] font-bold text-ide-text">
                       {file.status}
                     </span>
                     <span className="font-medium text-ide-text truncate">{basename(file.path)}</span>
@@ -300,18 +289,16 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                         Staged
                       </span>
                     )}
-                    <span className="font-mono">
-                      <span className="text-emerald-400">+{file.additions}</span>{' '}
-                      <span className="text-rose-400">-{file.deletions}</span>
+                    <span className="font-mono text-ide-muted">
+                      +{file.additions} / -{file.deletions}
                     </span>
                   </div>
                 </div>
-                <div className="bg-ide-editor">{renderHunkLines(file)}</div>
+                <div className="bg-ide-codeBg">{renderHunkLines(file)}</div>
               </div>
             ))}
           </div>
 
-          {/* Right File List Sidebar */}
           <div className="w-56 border-l border-ide-border bg-ide-sidebar p-2 overflow-y-auto shrink-0 space-y-3">
             {staged.length > 0 && (
               <div>
@@ -327,12 +314,12 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                         await window.antigravity.git.unstageFile(f.path);
                         refresh();
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-amber-400"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-ide-text"
                       title="Unstage"
                     >
                       <Minus className="w-3 h-3" />
                     </button>
-                    <span className={`font-mono font-bold ${STATUS_BADGE_COLOR[f.status]}`}>{f.status}</span>
+                    <span className="font-mono text-[10.5px] font-bold text-ide-muted">{f.status}</span>
                   </div>
                 ))}
               </div>
@@ -351,7 +338,7 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                         await window.antigravity.git.stageFile(f.path);
                         refresh();
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-emerald-400"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-ide-text"
                       title="Stage"
                     >
                       <Plus className="w-3 h-3" />
@@ -361,12 +348,12 @@ export const ReviewPane: React.FC<ReviewPaneProps> = ({ language, onAddLineComme
                         await window.antigravity.git.discardFile(f.path, f.status);
                         refresh();
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-rose-400"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-ide-text"
                       title="Discard"
                     >
                       <RotateCcw className="w-3 h-3" />
                     </button>
-                    <span className={`font-mono font-bold ${STATUS_BADGE_COLOR[f.status]}`}>{f.status}</span>
+                    <span className="font-mono text-[10.5px] font-bold text-ide-muted">{f.status}</span>
                   </div>
                 ))}
               </div>

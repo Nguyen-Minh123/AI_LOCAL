@@ -28,20 +28,11 @@ export class ToolExecutor {
   private terminalService: TerminalService;
   private sqlite: SqliteService;
   private locks = new Map<string, FileLockInfo>();
-  private onLocksChanged: ((locks: FileLockInfo[]) => void) | null = null;
 
   constructor(fsService: FsService, terminalService: TerminalService, sqlite: SqliteService) {
     this.fsService = fsService;
     this.terminalService = terminalService;
     this.sqlite = sqlite;
-  }
-
-  public setOnLocksChanged(cb: (locks: FileLockInfo[]) => void): void {
-    this.onLocksChanged = cb;
-  }
-
-  public getLocks(): FileLockInfo[] {
-    return Array.from(this.locks.values());
   }
 
   private lockKey(p: string): string {
@@ -55,7 +46,6 @@ export class ToolExecutor {
       return { ok: false, holder: existing.agentName };
     }
     this.locks.set(key, { filePath, agentId, agentName, acquiredAt: Date.now() });
-    this.onLocksChanged?.(this.getLocks());
     return { ok: true };
   }
 
@@ -64,19 +54,15 @@ export class ToolExecutor {
     const existing = this.locks.get(key);
     if (existing && existing.agentId === agentId) {
       this.locks.delete(key);
-      this.onLocksChanged?.(this.getLocks());
     }
   }
 
   public releaseLocksForAgent(agentId: string): void {
-    let changed = false;
     for (const [k, v] of this.locks.entries()) {
       if (v.agentId === agentId) {
         this.locks.delete(k);
-        changed = true;
       }
     }
-    if (changed) this.onLocksChanged?.(this.getLocks());
   }
 
   public async execute(
@@ -108,7 +94,7 @@ export class ToolExecutor {
           const flatten = (nodes: typeof tree, prefix = '') => {
             for (const n of nodes) {
               if (flat.length >= 160) return;
-              flat.push(`${prefix}${n.isDirectory ? '📁 ' : '📄 '}${n.relativePath}`);
+              flat.push(`${prefix}${n.isDirectory ? '[DIR] ' : '[FILE] '}${n.relativePath}`);
               if (n.children) flatten(n.children, prefix + '  ');
             }
           };

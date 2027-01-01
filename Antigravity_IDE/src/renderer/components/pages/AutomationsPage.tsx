@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Clock, Plus, Play, Trash2, Pause, MessageSquare } from 'lucide-react';
 import { AutomationRecord, LangCode, ModelInfo, ProjectRecord, ProviderId } from '@shared/types';
-import { basename } from '../../stores/ideStore';
+import { basename } from '../../utils/paths';
 
 interface AutomationsPageProps {
   automations: AutomationRecord[];
@@ -55,11 +55,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-ide-editor p-8 selectable">
+    <div className="flex-1 h-full overflow-y-auto bg-ide-editor p-8 selectable anim-fade-up">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-ide-panel border border-ide-border flex items-center justify-center">
-            <Clock className="w-5 h-5 text-ide-accent" />
+            <Clock className="w-5 h-5 text-ide-text" />
           </div>
           <div>
             <h1 className="text-[20px] font-semibold text-ide-text">
@@ -73,7 +73,6 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
           </div>
         </div>
 
-        {/* Create Form */}
         <div className="p-5 rounded-2xl bg-ide-panel border border-ide-border space-y-3">
           <div className="text-[13px] font-semibold text-ide-text">
             {language === 'vi' ? 'Tạo Automation mới' : 'New Automation'}
@@ -83,7 +82,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={language === 'vi' ? 'Tên lịch (VD: Kiểm tra code)' : 'Name (e.g. Daily audit)'}
-              className="h-9 px-3 rounded-xl bg-ide-bg border border-ide-border text-[12.5px] outline-none focus:border-ide-accent"
+              className="h-9 px-3 rounded-xl bg-ide-bg border border-ide-border text-[12.5px] outline-none focus:border-ide-muted"
             />
             <select
               value={projectPath}
@@ -118,7 +117,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 ? 'Nội dung lệnh Agent cần chạy định kỳ...'
                 : 'Prompt the agent should execute on each run...'
             }
-            className="w-full p-3 rounded-xl bg-ide-bg border border-ide-border text-[12.5px] outline-none focus:border-ide-accent resize-none"
+            className="w-full p-3 rounded-xl bg-ide-bg border border-ide-border text-[12.5px] outline-none focus:border-ide-muted resize-none"
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-4 text-[12px] text-ide-muted">
@@ -144,7 +143,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
             </div>
             <button
               onClick={create}
-              className="px-4 h-8 rounded-xl bg-white text-black font-semibold text-[12px] flex items-center gap-1.5 hover:opacity-90"
+              className="px-4 h-8 rounded-xl btn-primary font-semibold text-[12px] flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               {language === 'vi' ? 'Tạo Automation' : 'Create'}
@@ -152,7 +151,6 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
           </div>
         </div>
 
-        {/* List */}
         <div className="space-y-2.5">
           {automations.length === 0 ? (
             <div className="p-8 rounded-2xl border border-dashed border-ide-border text-center text-ide-muted text-[13px]">
@@ -171,7 +169,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                     <span className="text-[13.5px] font-semibold text-ide-text">{a.name}</span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        a.enabled ? 'bg-emerald-500/15 text-emerald-400' : 'bg-ide-bg text-ide-muted'
+                        a.enabled ? 'btn-primary' : 'bg-ide-bg border border-ide-border text-ide-muted'
                       }`}
                     >
                       {a.enabled ? 'ACTIVE' : 'PAUSED'}
@@ -185,7 +183,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                     {a.lastConversationId && (
                       <button
                         onClick={() => onOpenConversation(a.lastConversationId!)}
-                        className="text-ide-accent hover:underline flex items-center gap-1"
+                        className="text-ide-text hover:underline flex items-center gap-1 font-medium"
                       >
                         <MessageSquare className="w-3 h-3" /> Open thread
                       </button>
@@ -195,20 +193,20 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     onClick={() => onRunNow(a.id)}
-                    className="px-2.5 h-8 rounded-lg bg-ide-bg border border-ide-border hover:border-ide-accent text-[11.5px] flex items-center gap-1"
+                    className="px-2.5 h-8 rounded-lg bg-ide-bg border border-ide-border hover:bg-ide-hover text-[11.5px] flex items-center gap-1"
                   >
-                    <Play className="w-3 h-3 text-emerald-400" /> Run Now
+                    <Play className="w-3 h-3" /> Run Now
                   </button>
                   <button
                     onClick={() => onToggle(a.id, !a.enabled)}
-                    className="px-2.5 h-8 rounded-lg bg-ide-bg border border-ide-border hover:border-ide-muted text-[11.5px] flex items-center gap-1"
+                    className="px-2.5 h-8 rounded-lg bg-ide-bg border border-ide-border hover:bg-ide-hover text-[11.5px] flex items-center gap-1"
                   >
-                    {a.enabled ? <Pause className="w-3 h-3 text-amber-400" /> : <Play className="w-3 h-3" />}
+                    {a.enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                     {a.enabled ? 'Pause' : 'Enable'}
                   </button>
                   <button
                     onClick={() => onDelete(a.id)}
-                    className="p-2 rounded-lg hover:bg-ide-danger/15 text-ide-muted hover:text-ide-danger"
+                    className="p-2 rounded-lg hover:bg-ide-hover text-ide-muted hover:text-ide-text"
                     title="Delete"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

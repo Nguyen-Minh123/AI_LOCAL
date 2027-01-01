@@ -68,14 +68,14 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   const items = useMemo<SearchItem[]>(() => {
     const q = query.trim().toLowerCase();
     const pool: SearchItem[] = [
-      { id: 'act-new', group: 'Actions', label: language === 'vi' ? 'Cuộc trò chuyện mới' : 'New Conversation', detail: 'Action', icon: <MessageSquare className="w-3.5 h-3.5 text-ide-accent" />, action: actions.newConversation },
-      { id: 'act-folder', group: 'Actions', label: language === 'vi' ? 'Mở thư mục dự án' : 'Open Project Folder', detail: 'Action', icon: <FolderOpen className="w-3.5 h-3.5 text-ide-accent" />, action: actions.openFolder },
-      { id: 'act-review', group: 'Actions', label: 'Review Changes', detail: 'Side Panel', icon: <FileDiff className="w-3.5 h-3.5 text-ide-accent" />, action: actions.openReview },
-      { id: 'act-term', group: 'Actions', label: 'Open Terminal', detail: 'Side Panel', icon: <Terminal className="w-3.5 h-3.5 text-ide-accent" />, action: actions.openTerminal },
-      { id: 'act-browser', group: 'Actions', label: 'Open Browser', detail: 'Side Panel', icon: <Globe className="w-3.5 h-3.5 text-ide-accent" />, action: actions.openBrowser },
-      { id: 'act-auto', group: 'Actions', label: 'Automations', detail: 'Page', icon: <Clock className="w-3.5 h-3.5 text-ide-accent" />, action: actions.openAutomations },
-      { id: 'act-plugins', group: 'Actions', label: 'Plugins & Skills', detail: 'Page', icon: <LayoutGrid className="w-3.5 h-3.5 text-ide-accent" />, action: actions.openPlugins },
-      { id: 'act-settings', group: 'Actions', label: language === 'vi' ? 'Cài đặt' : 'Settings', detail: 'Modal', icon: <Settings className="w-3.5 h-3.5 text-ide-accent" />, action: actions.openSettings },
+      { id: 'act-new', group: 'Actions', label: language === 'vi' ? 'Cuộc trò chuyện mới' : 'New Conversation', detail: 'Action', icon: <MessageSquare className="w-3.5 h-3.5 text-ide-text" />, action: actions.newConversation },
+      { id: 'act-folder', group: 'Actions', label: language === 'vi' ? 'Mở thư mục dự án' : 'Open Project Folder', detail: 'Action', icon: <FolderOpen className="w-3.5 h-3.5 text-ide-text" />, action: actions.openFolder },
+      { id: 'act-review', group: 'Actions', label: 'Review Changes', detail: 'Side Panel', icon: <FileDiff className="w-3.5 h-3.5 text-ide-text" />, action: actions.openReview },
+      { id: 'act-term', group: 'Actions', label: 'Open Terminal', detail: 'Side Panel', icon: <Terminal className="w-3.5 h-3.5 text-ide-text" />, action: actions.openTerminal },
+      { id: 'act-browser', group: 'Actions', label: 'Open Browser', detail: 'Side Panel', icon: <Globe className="w-3.5 h-3.5 text-ide-text" />, action: actions.openBrowser },
+      { id: 'act-auto', group: 'Actions', label: 'Automations', detail: 'Page', icon: <Clock className="w-3.5 h-3.5 text-ide-text" />, action: actions.openAutomations },
+      { id: 'act-plugins', group: 'Actions', label: 'Plugins & Skills', detail: 'Page', icon: <LayoutGrid className="w-3.5 h-3.5 text-ide-text" />, action: actions.openPlugins },
+      { id: 'act-settings', group: 'Actions', label: language === 'vi' ? 'Cài đặt' : 'Settings', detail: 'Modal', icon: <Settings className="w-3.5 h-3.5 text-ide-text" />, action: actions.openSettings },
       ...conversations.map((c) => ({
         id: `c-${c.id}`,
         group: 'Conversations',
@@ -111,9 +111,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-20 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-start justify-center pt-20 p-4" onClick={onClose}>
       <div
-        className="w-full max-w-xl bg-ide-panel border border-ide-border rounded-2xl shadow-2xl overflow-hidden"
+        className="anim-pop w-full max-w-xl bg-ide-panel border border-ide-border rounded-2xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-ide-border">
